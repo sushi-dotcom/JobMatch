@@ -1,0 +1,110 @@
+"""Shared setup for the web app and the API: load jobs, build indexes, cache LLM profiles."""
+from __future__ import annotations
+
+import hashlib
+import os
+import threading
+from collections import OrderedDict
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .llm import OpenAICompatibleClient
+from .pipeline import MatchResult, Matcher
+from .retrieval import sentence_transformer_embedder
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_jobs(path: str | Path | None = None) -> pd.DataFrame:
+    path = Path(path or os.getenv("JOBS_PATH", ROOT / "data/jobs.csv"))
+    jobs = pd.read_csv(path, dtype={"job_id": str}).fillna("")
+    jobs["remote"] = jobs["remote"].astype(str).str.lower().isin({"true", "1"})
+    return jobs
+
+
+def make_embedder():
+    if os.getenv("JOBMATCH_FAKE_EMBED"):  # tests and offline demos: no model download
+        from sklearn.feature_extraction.text import HashingVectorizer
+        hv = HashingVectorizer(n_features=512, alternate_sign=False, norm="l2")
+        return lambda texts: hv.transform(texts).toarray().astype("float32")
+    return sentence_transformer_embedder()
+
+
+def make_client():
+    has_key = bool(os.getenv("GROQ_API_KEY") or os.getenv("LLM_API_KEY"))
+    return OpenAICompatibleClient() if has_key else None
+
+
+class ProfileCache:
+    """Small thread-safe LRU cache: the same resume is only sent to the LLM once."""
+
+    def __init__(self, max_size: int = 256):
+        self.max_size = max_size
+        self._data: OrderedDict[str, dict | None] = OrderedDict()
+        self._lock = threading.Lock()
+        self.hits = self.misses = 0
+
+    @staticmethod
+    def key(text: str) -> str:
+        return hashlib.sha256(" ".join(text.split()).encode()).hexdigest()
+
+    def get_or_compute(self, text: str, compute):
+        k = self.key(text)
+        with self._lock:
+            if k in self._data:
+                self._data.move_to_end(k)
+                self.hits += 1
+                return self._data[k]
+            self.misses += 1
+        value = compute(text)
+        with self._lock:
+            self._data[k] = value
+            if len(self._data) > self.max_size:
+                self._data.popitem(last=False)
+        return value
+
+
+class MatchService:
+    def __init__(self, matcher: Matcher):
+        self.matcher = matcher
+        self.cache = ProfileCache()
+
+    @classmethod
+    def from_env(cls) -> "MatchService":
+        return cls(Matcher(load_jobs(), make_embedder(), make_client()))
+
+    @property
+    def llm_enabled(self) -> bool:
+        return self.matcher.client is not None
+
+    @property
+    def n_jobs(self) -> int:
+        return len(self.matcher.jobs)
+
+    def profile(self, resume_text: str) -> dict | None:
+        if not self.llm_enabled:
+            return None
+        return self.cache.get_or_compute(resume_text, self.matcher.profile)
+
+    def match(self, resume_text: str, method: str = "dense+llm", k: int = 5,
+              remote_only: bool = False) -> MatchResult:
+        if method == "dense+llm" and not self.llm_enabled:
+            raise RuntimeError("LLM re-ranking needs GROQ_API_KEY; use 'dense' or 'bm25'.")
+        profile = self.profile(resume_text)
+        # Over-fetch when filtering so k results usually survive the filter.
+        res = self.matcher.match(resume_text, method=method, k=k * 4 if remote_only else k,
+                                 profile=profile)
+        rows = [r for r in res.results if r["remote"]] if remote_only else res.results
+        res.results = [_jsonable(r) for r in rows[:k]]
+        return res
+
+
+def _jsonable(row: dict) -> dict:
+    out = {}
+    for key, v in row.items():
+        if isinstance(v, np.generic):
+            v = v.item()
+        out[key] = v
+    return out

@@ -16,4 +16,6 @@ USER user
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')"
 
 EXPOSE 7860
-CMD ["streamlit", "run", "app.py", "--server.port=7860", "--server.address=0.0.0.0", "--server.headless=true"]
+# APP=ui (default) -> Streamlit app, APP=api -> REST API (docs at /docs)
+ENV APP=ui PORT=7860
+CMD ["./start.sh"]

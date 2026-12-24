@@ -16,6 +16,9 @@ resume ──► LLM extracts a profile (JSON: roles, skills, seniority, locatio
                                    ▼
                          3. LLM re-ranker with tools   (re-orders the 20, explains top 5)
                               tools: get_job_details, filter_jobs
+                                   │
+                                   ▼
+                      Streamlit app  +  FastAPI REST API (/match, /profile, /health)
 ```
 
 | Part | Tools | Why |
@@ -26,6 +29,7 @@ resume ──► LLM extracts a profile (JSON: roles, skills, seniority, locatio
 | Profile extraction | LLM (Groq, OpenAI-compatible API) with validated JSON output | Turns a messy resume into structured fields |
 | Re-ranking | LLM with function calling | Judges seniority and fit better than similarity alone; can read a full description or filter by remote/location/level when unsure |
 | Evaluation | Hand labels, precision@5 and MRR | Measures whether each step actually helps |
+| API | FastAPI, Pydantic, Uvicorn | `/match`, `/profile` and `/health` endpoints with input validation, clear error codes, profile caching and request logging |
 | App | Streamlit, Docker, Hugging Face Spaces | Live demo |
 
 ## Results
@@ -45,6 +49,7 @@ _Fill in from `results.md` after running the evaluation; do not estimate._
 - **Retrieve then re-rank.** Scoring every job with an LLM is slow and costly. Embeddings narrow ~800 jobs to 20 in milliseconds, and the LLM only judges those 20.
 - **Same query for every method.** All three methods search with the same profile-based query, so the comparison is fair.
 - **Reliable LLM output.** JSON is validated against a schema; invalid output is sent back to the model once with the error, made-up job IDs are dropped, and if the LLM fails entirely the app falls back to the retrieval order instead of breaking. Rate limits are retried with backoff.
+- **API built like a service.** Indexes are built once at startup, not per request. Inputs are validated (resume length, method, k ≤ 20) and bad requests get a 422. A missing API key returns 503 and an LLM failure returns 502 instead of crashing. Each LLM profile is cached by a hash of the resume (LRU, thread-safe), so repeat requests skip the LLM call. Every request logs its method, result count and latency.
 - **Tool use, not a single prompt.** The re-ranker sees short job cards and can call `get_job_details` or `filter_jobs` when a card is not enough. Every call is logged in the app's "Agent trace".
 
 ## Limitations
@@ -76,15 +81,31 @@ python scripts/run_methods.py                   # writes data/labels_to_fill.csv
 # 3. label 1/0 by hand, save as data/labels.csv, then
 python scripts/evaluate.py                      # writes results.md
 
-# 4. app
+# 4. app and API
 streamlit run app.py
+uvicorn api:app --port 8000                    # interactive docs at localhost:8000/docs
 ```
+
+### API
+
+```bash
+curl -X POST localhost:8000/match -H "Content-Type: application/json" \
+  -d '{"resume_text": "Final-year student, Python, SQL, Power BI ...", "method": "dense+llm", "k": 5, "remote_only": false}'
+```
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | Status, number of jobs, whether the LLM is enabled, cache hits and misses |
+| `POST /profile` | Resume text → structured profile JSON |
+| `POST /match` | Resume text → top-k jobs with retrieval score, LLM fit score and reason, plus latency, tool-call count and whether the fallback was used |
+
+Docker: `docker build -t jobmatch .` then `docker run -p 7860:7860 jobmatch` for the app, or `docker run -e APP=api -p 7860:7860 jobmatch` for the API.
 
 Or open `run_on_colab.ipynb` in Google Colab and run the cells top to bottom.
 
 ### Deploy on Hugging Face Spaces
 
-Create a new Space with the **Docker** SDK, push this repo to it (including `data/jobs.csv`), and add `GROQ_API_KEY` under Settings → Variables and secrets. The Dockerfile serves the app on port 7860.
+Create a new Space with the **Docker** SDK, push this repo to it (including `data/jobs.csv`), and add `GROQ_API_KEY` under Settings → Variables and secrets. The Dockerfile serves the app on port 7860. For a public API too, create a second Space from the same repo with the variable `APP=api`.
 
 ## Project layout
 
@@ -97,6 +118,8 @@ jobmatch/rerank.py     LLM re-ranker with tool calling and fallback
 jobmatch/pipeline.py   end-to-end matching
 jobmatch/evaluate.py   precision@k, MRR, label pooling
 scripts/               prepare data, run methods, evaluate
+jobmatch/service.py    shared setup for app and API, profile cache
+api.py                 FastAPI REST API
 app.py                 Streamlit app
-tests/                 offline tests with a fake LLM
+tests/                 offline tests with a fake LLM (pipeline and API)
 ```

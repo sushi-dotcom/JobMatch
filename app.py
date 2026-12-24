@@ -4,33 +4,16 @@ Run locally:  streamlit run app.py
 Needs data/jobs.csv (see README). Set GROQ_API_KEY for LLM extraction and re-ranking;
 without it the app still works with BM25 and embedding search.
 """
-import os
-from pathlib import Path
-
-import pandas as pd
 import streamlit as st
 
-from jobmatch.llm import OpenAICompatibleClient
-from jobmatch.pipeline import Matcher
-from jobmatch.retrieval import sentence_transformer_embedder
+from jobmatch.service import MatchService
 
-ROOT = Path(__file__).parent
 st.set_page_config(page_title="JobMatch", page_icon="🔎", layout="wide")
 
 
 @st.cache_resource(show_spinner="Loading jobs and building the search index...")
-def load_matcher():
-    jobs = pd.read_csv(ROOT / "data/jobs.csv", dtype={"job_id": str}).fillna("")
-    jobs["remote"] = jobs["remote"].astype(str).str.lower().isin({"true", "1"})
-    if os.getenv("JOBMATCH_FAKE_EMBED"):  # used by tests: no model download
-        from sklearn.feature_extraction.text import HashingVectorizer
-        hv = HashingVectorizer(n_features=512, alternate_sign=False, norm="l2")
-        embed = lambda texts: hv.transform(texts).toarray().astype("float32")  # noqa: E731
-    else:
-        embed = sentence_transformer_embedder()
-    has_key = bool(os.getenv("GROQ_API_KEY") or os.getenv("LLM_API_KEY"))
-    client = OpenAICompatibleClient() if has_key else None
-    return Matcher(jobs, embed, client), len(jobs)
+def load_service():
+    return MatchService.from_env()
 
 
 def read_upload(file) -> str:
@@ -40,8 +23,8 @@ def read_upload(file) -> str:
     return file.read().decode("utf-8", errors="ignore")
 
 
-matcher, n_jobs = load_matcher()
-llm_on = matcher.client is not None
+svc = load_service()
+n_jobs, llm_on = svc.n_jobs, svc.llm_enabled
 
 st.title("🔎 JobMatch")
 st.caption(f"Semantic job search for students: {n_jobs} postings · BM25 baseline, "
@@ -64,9 +47,8 @@ with right:
 
 if st.button("Find matches", type="primary", disabled=not resume.strip()):
     with st.spinner("Matching..."):
-        res = matcher.match(resume, method=method, k=k * 3 if remote_only else k)
-    rows = [r for r in res.results if r["remote"]] if remote_only else res.results
-    rows = rows[:k]
+        res = svc.match(resume, method=method, k=k, remote_only=remote_only)
+    rows = res.results
 
     if res.profile:
         with st.expander("What the LLM understood from your resume", expanded=False):
