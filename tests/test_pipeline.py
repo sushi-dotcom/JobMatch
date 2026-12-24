@@ -174,3 +174,30 @@ def test_pipeline_retries_without_tools_after_fallback(jobs):
     assert res.trace["retried_without_tools"] is True
     assert res.trace["fallback"] is False and res.trace["first_error"]
     assert res.results[0]["job_id"] == "1"
+
+
+def test_flatten_tool_history_removes_tool_messages():
+    from jobmatch.rerank import _flatten_tool_history
+    msgs = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"},
+            {"role": "assistant", "content": "", "tool_calls": [{"id": "c1"}]},
+            {"role": "tool", "tool_call_id": "c1", "content": '{"job_id": "5"}'}]
+    out = _flatten_tool_history(msgs)
+    assert [m["role"] for m in out] == ["system", "user", "user"]
+    assert '"job_id": "5"' in out[-1]["content"]
+
+
+class TrackingLLM(FakeLLM):
+    def chat(self, messages, tools=None, json_mode=False, temperature=0.0):
+        if not tools and any(m.get("role") == "tool" or m.get("tool_calls") for m in messages):
+            raise RuntimeError("Error code: 400 - Tool choice is none, but model called a tool")
+        if tools:  # always ask for more tools, so the loop runs out of rounds
+            return Reply(None, [ToolCall("c", "get_job_details", json.dumps({"job_id": "1"}))])
+        if json_mode and any("final ranking" in str(m.get("content")) for m in messages):
+            return Reply(json.dumps({"ranking": [{"job_id": "2", "score": 7, "reason": "ok"}]}))
+        return super().chat(messages, tools, json_mode, temperature)
+
+
+def test_final_request_after_max_tool_rounds_has_no_tool_history(jobs):
+    res = Matcher(jobs, fake_embed, TrackingLLM()).match("python llm", method="dense+llm", k=3, n_candidates=6)
+    assert res.trace["fallback"] is False and not res.trace.get("retried_without_tools")
+    assert len(res.trace["tool_calls"]) == 5 and res.results[0]["job_id"] == "2"

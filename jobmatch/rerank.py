@@ -104,6 +104,22 @@ def _validate(data: dict, allowed: set[str]) -> list[dict]:
     return out
 
 
+def _flatten_tool_history(messages: list[dict]) -> list[dict]:
+    """Turn tool calls and tool results into plain text.
+
+    Some providers reject a no-tools request whose history contains tool calls, and models that
+    just used tools may try to call one again ("tool choice is none, but model called a tool").
+    """
+    looked_up = [m["content"] for m in messages if m.get("role") == "tool"]
+    base = [m for m in messages
+            if m.get("role") in ("system", "user") or (m.get("role") == "assistant"
+                                                        and not m.get("tool_calls"))]
+    if looked_up:
+        base.append({"role": "user", "content": "Information you looked up with tools:\n"
+                     + "\n".join(looked_up)})
+    return base
+
+
 def rerank(client: ChatClient, profile: dict, candidate_ids: list[str],
            jobs: pd.DataFrame, use_tools: bool = True) -> tuple[list[dict], dict]:
     """Returns (ranking, trace). trace records tool calls and whether we fell back."""
@@ -149,7 +165,9 @@ def rerank(client: ChatClient, profile: dict, candidate_ids: list[str],
                     messages.append({"role": "tool", "tool_call_id": call.id,
                                      "content": json.dumps(result)})
         if data is None:  # no tools, a tool error, or the model kept calling tools
-            messages.append({"role": "user", "content": "Now give the final ranking JSON."})
+            messages = _flatten_tool_history(messages)
+            messages.append({"role": "user", "content": "Now give the final ranking JSON. "
+                             "Do not call any tools; reply with only the JSON."})
             data = chat_json(client, messages, validate=lambda d: _validate(d, allowed))
         ranking = _validate(data, allowed)
     except Exception as err:  # never break the app: fall back to retrieval order
