@@ -155,3 +155,22 @@ def test_rerank_continues_without_tools_when_tool_call_rejected(jobs):
     res = Matcher(jobs, fake_embed, ToolRejectingLLM()).match("python llm", method="dense+llm", k=3, n_candidates=6)
     assert res.trace["fallback"] is False and "400" in res.trace["tool_error"]
     assert res.results[0]["job_id"] == "1" and res.results[0]["reason"]
+
+
+class AlwaysToolsThenGarbageLLM(ChattyLLM):
+    """With tools it returns prose that never parses; without tools it answers properly."""
+
+    def chat(self, messages, tools=None, json_mode=False, temperature=0.0):
+        if tools:
+            return Reply("not json")
+        if json_mode and any("final ranking" in str(m.get("content")) for m in messages) \
+                and any(m.get("role") == "assistant" for m in messages):
+            return Reply("still not json")  # the with-tools attempt fails completely
+        return super().chat(messages, tools, json_mode, temperature)
+
+
+def test_pipeline_retries_without_tools_after_fallback(jobs):
+    res = Matcher(jobs, fake_embed, AlwaysToolsThenGarbageLLM()).match("python llm", method="dense+llm", k=3, n_candidates=6)
+    assert res.trace["retried_without_tools"] is True
+    assert res.trace["fallback"] is False and res.trace["first_error"]
+    assert res.results[0]["job_id"] == "1"

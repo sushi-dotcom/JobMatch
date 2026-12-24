@@ -54,8 +54,15 @@ class Matcher:
         if method == "dense" or self.client is None:
             return MatchResult(method, query, profile, self._rows(hits[:k], "retrieval_score"))
 
-        ranking, trace = rerank(self.client, profile or {"summary": query},
-                                [jid for jid, _ in hits], self.jobs)
+        cand = [jid for jid, _ in hits]
+        ranking, trace = rerank(self.client, profile or {"summary": query}, cand, self.jobs)
+        if trace["fallback"]:
+            # One retry without tools: a simpler request that fails far less often.
+            first_error = trace.get("error")
+            ranking, trace = rerank(self.client, profile or {"summary": query}, cand, self.jobs,
+                                    use_tools=False)
+            trace["retried_without_tools"] = True
+            trace["first_error"] = first_error
         rows = []
         for r in ranking[:k]:
             row = self.by_id.loc[r["job_id"]].to_dict()
