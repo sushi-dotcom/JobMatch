@@ -120,7 +120,13 @@ def rerank(client: ChatClient, profile: dict, candidate_ids: list[str],
         data = None
         if use_tools:
             for _ in range(MAX_TOOL_ROUNDS):
-                reply = client.chat(messages, tools=TOOLS)
+                try:
+                    reply = client.chat(messages, tools=TOOLS)
+                except Exception as err:
+                    # e.g. the provider rejects a malformed tool call (HTTP 400). Keep what the
+                    # model has seen so far and ask for the ranking without tools instead.
+                    trace["tool_error"] = str(err)[:200]
+                    break
                 if not reply.tool_calls:
                     try:
                         data = parse_json(reply.content)
@@ -142,7 +148,7 @@ def rerank(client: ChatClient, profile: dict, candidate_ids: list[str],
                     trace["tool_calls"].append({"tool": call.name, "args": args})
                     messages.append({"role": "tool", "tool_call_id": call.id,
                                      "content": json.dumps(result)})
-        if data is None:  # no tools, or the model kept calling tools
+        if data is None:  # no tools, a tool error, or the model kept calling tools
             messages.append({"role": "user", "content": "Now give the final ranking JSON."})
             data = chat_json(client, messages, validate=lambda d: _validate(d, allowed))
         ranking = _validate(data, allowed)

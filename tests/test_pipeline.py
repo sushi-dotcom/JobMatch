@@ -140,3 +140,18 @@ def test_rerank_recovers_from_prose_reply(jobs):
     res = Matcher(jobs, fake_embed, ChattyLLM()).match("python llm", method="dense+llm", k=3, n_candidates=6)
     assert res.trace["fallback"] is False
     assert res.results[0]["job_id"] == "1"
+
+
+class ToolRejectingLLM(ChattyLLM):
+    """The provider rejects the model's tool call (Groq returns HTTP 400 for invalid tool args)."""
+
+    def chat(self, messages, tools=None, json_mode=False, temperature=0.0):
+        if tools:
+            raise RuntimeError("Error code: 400 - tool call validation failed")
+        return super().chat(messages, tools, json_mode, temperature)
+
+
+def test_rerank_continues_without_tools_when_tool_call_rejected(jobs):
+    res = Matcher(jobs, fake_embed, ToolRejectingLLM()).match("python llm", method="dense+llm", k=3, n_candidates=6)
+    assert res.trace["fallback"] is False and "400" in res.trace["tool_error"]
+    assert res.results[0]["job_id"] == "1" and res.results[0]["reason"]
