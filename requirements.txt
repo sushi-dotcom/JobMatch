@@ -1,0 +1,12 @@
+pandas>=2.0
+numpy>=1.26
+scikit-learn>=1.4
+rank_bm25>=0.2.2
+faiss-cpu>=1.8
+sentence-transformers>=3.0
+openai>=1.40
+streamlit>=1.38
+pypdf>=4.0
+datasets>=2.20
+tabulate>=0.9
+pytest>=8.0

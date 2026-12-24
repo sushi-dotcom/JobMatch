@@ -1,0 +1,158 @@
+"""LLM re-ranker that can call tools.
+
+The retriever gives ~20 candidates. The LLM sees a short card for each, may call:
+  - get_job_details(job_id): read the full description of a job it is unsure about
+  - filter_jobs(...): check which candidates are remote / in a location / at a level
+and then returns a ranked list with a 0-10 fit score and a one-line reason per job.
+If anything goes wrong, we fall back to the retriever's order, so the app never breaks.
+"""
+from __future__ import annotations
+
+import json
+
+import pandas as pd
+
+from .llm import ChatClient, chat_json, parse_json
+
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_job_details",
+            "description": "Return the full description of one candidate job.",
+            "parameters": {
+                "type": "object",
+                "properties": {"job_id": {"type": "string"}},
+                "required": ["job_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "filter_jobs",
+            "description": "Return the subset of the given job_ids that match all filters given.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "job_ids": {"type": "array", "items": {"type": "string"}},
+                    "remote_only": {"type": "boolean"},
+                    "location_contains": {"type": "string"},
+                    "experience_levels": {"type": "array", "items": {"type": "string"},
+                                          "description": "e.g. Internship, Entry level, Associate"},
+                },
+                "required": ["job_ids"],
+            },
+        },
+    },
+]
+
+SYSTEM = """You are a careful job-matching assistant. You get a candidate profile and a list of
+candidate jobs. Rank the jobs by how well they fit the candidate: skills overlap, realistic
+seniority (do not rank senior roles high for students), role type, and location or remote fit.
+Use the tools when a short card is not enough to judge. When you are done, reply with only JSON:
+{"ranking": [{"job_id": "...", "score": 0-10, "reason": "one short sentence"}]}
+Include every candidate job_id exactly once, best first."""
+
+MAX_TOOL_ROUNDS = 5
+
+
+def job_card(row) -> dict:
+    return {"job_id": row["job_id"], "title": row["title"], "company": row["company"],
+            "location": row["location"], "remote": bool(row["remote"]),
+            "level": row["experience_level"], "skills": row["skills"][:200],
+            "snippet": row["description"][:300]}
+
+
+def run_tool(name: str, args: dict, jobs: pd.DataFrame, allowed: set[str]) -> dict:
+    if name == "get_job_details":
+        jid = str(args.get("job_id", ""))
+        if jid not in allowed:
+            return {"error": f"unknown job_id {jid}"}
+        row = jobs.loc[jid]
+        return {"job_id": jid, "title": row["title"], "description": row["description"][:1500]}
+    if name == "filter_jobs":
+        ids = [str(i) for i in args.get("job_ids", []) if str(i) in allowed]
+        sub = jobs.loc[ids]
+        if args.get("remote_only"):
+            sub = sub[sub["remote"]]
+        loc = args.get("location_contains")
+        if loc:
+            sub = sub[sub["location"].str.contains(loc, case=False, regex=False)]
+        levels = args.get("experience_levels")
+        if levels:
+            wanted = {lv.lower() for lv in levels}
+            sub = sub[sub["experience_level"].str.lower().isin(wanted)]
+        return {"job_ids": list(sub.index)}
+    return {"error": f"unknown tool {name}"}
+
+
+def _validate(data: dict, allowed: set[str]) -> list[dict]:
+    ranking = data["ranking"]
+    if not isinstance(ranking, list):
+        raise TypeError("ranking must be a list")
+    seen, out = set(), []
+    for item in ranking:
+        jid = str(item.get("job_id"))
+        if jid in allowed and jid not in seen:
+            score = float(item.get("score", 0))
+            out.append({"job_id": jid, "score": max(0.0, min(10.0, score)),
+                        "reason": str(item.get("reason", ""))[:300]})
+            seen.add(jid)
+    if not out:
+        raise ValueError("no valid job_ids in ranking")
+    return out
+
+
+def rerank(client: ChatClient, profile: dict, candidate_ids: list[str],
+           jobs: pd.DataFrame, use_tools: bool = True) -> tuple[list[dict], dict]:
+    """Returns (ranking, trace). trace records tool calls and whether we fell back."""
+    jobs = jobs.set_index("job_id", drop=False)
+    allowed = set(candidate_ids)
+    cards = [job_card(jobs.loc[j]) for j in candidate_ids]
+    messages = [
+        {"role": "system", "content": SYSTEM},
+        {"role": "user", "content": json.dumps({"candidate": profile, "jobs": cards})},
+    ]
+    trace = {"tool_calls": [], "fallback": False}
+
+    try:
+        data = None
+        if use_tools:
+            for _ in range(MAX_TOOL_ROUNDS):
+                reply = client.chat(messages, tools=TOOLS)
+                if not reply.tool_calls:
+                    try:
+                        data = parse_json(reply.content)
+                        _validate(data, allowed)
+                    except (ValueError, KeyError, TypeError):
+                        data = None  # ask once more below, without tools
+                        messages.append({"role": "assistant", "content": reply.content or ""})
+                    break
+                messages.append({"role": "assistant", "content": reply.content or "",
+                                 "tool_calls": [{"id": c.id, "type": "function",
+                                                 "function": {"name": c.name, "arguments": c.arguments}}
+                                                for c in reply.tool_calls]})
+                for call in reply.tool_calls:
+                    try:
+                        args = json.loads(call.arguments or "{}")
+                    except json.JSONDecodeError:
+                        args = {}
+                    result = run_tool(call.name, args, jobs, allowed)
+                    trace["tool_calls"].append({"tool": call.name, "args": args})
+                    messages.append({"role": "tool", "tool_call_id": call.id,
+                                     "content": json.dumps(result)})
+        if data is None:  # no tools, or the model kept calling tools
+            messages.append({"role": "user", "content": "Now give the final ranking JSON."})
+            data = chat_json(client, messages, validate=lambda d: _validate(d, allowed))
+        ranking = _validate(data, allowed)
+    except Exception as err:  # never break the app: fall back to retrieval order
+        trace["fallback"] = True
+        trace["error"] = str(err)[:200]
+        ranking = []
+
+    ranked = {r["job_id"] for r in ranking}
+    for jid in candidate_ids:  # any job the model skipped keeps its retrieval position
+        if jid not in ranked:
+            ranking.append({"job_id": jid, "score": None, "reason": "not ranked by the LLM"})
+    return ranking, trace

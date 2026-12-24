@@ -1,0 +1,107 @@
+"""Thin LLM client plus helpers for reliable JSON output.
+
+Uses the OpenAI-compatible API, so it works with Groq (default), OpenAI or any
+compatible provider by changing LLM_BASE_URL / LLM_MODEL / LLM_API_KEY.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+
+@dataclass
+class ToolCall:
+    id: str
+    name: str
+    arguments: str
+
+
+@dataclass
+class Reply:
+    content: str | None
+    tool_calls: list[ToolCall] = field(default_factory=list)
+
+
+class ChatClient(Protocol):
+    def chat(self, messages: list[dict], tools: list[dict] | None = None,
+             json_mode: bool = False, temperature: float = 0.0) -> Reply: ...
+
+
+class OpenAICompatibleClient:
+    """Default: Groq. Retries on rate limits and transient errors with backoff."""
+
+    def __init__(self, model: str | None = None, base_url: str | None = None,
+                 api_key: str | None = None, max_retries: int = 4):
+        from openai import OpenAI
+
+        self.model = model or os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
+        self.client = OpenAI(
+            base_url=base_url or os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
+            api_key=api_key or os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY"),
+        )
+        self.max_retries = max_retries
+
+    def chat(self, messages, tools=None, json_mode=False, temperature=0.0) -> Reply:
+        kwargs: dict[str, Any] = {"model": self.model, "messages": messages,
+                                  "temperature": temperature}
+        if tools:
+            kwargs["tools"] = tools
+            kwargs["tool_choice"] = "auto"
+        elif json_mode:
+            kwargs["response_format"] = {"type": "json_object"}
+
+        for attempt in range(self.max_retries + 1):
+            try:
+                msg = self.client.chat.completions.create(**kwargs).choices[0].message
+                calls = [ToolCall(c.id, c.function.name, c.function.arguments or "{}")
+                         for c in (msg.tool_calls or [])]
+                return Reply(msg.content, calls)
+            except Exception as err:  # rate limit, timeout, 5xx
+                if attempt == self.max_retries:
+                    raise
+                status = getattr(err, "status_code", None)
+                if status is not None and status < 500 and status != 429:
+                    raise
+                time.sleep(min(2 ** attempt * 2, 30))
+        raise RuntimeError("unreachable")
+
+
+_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
+
+
+def parse_json(text: str | None) -> dict:
+    """Models sometimes wrap JSON in markdown fences or add a sentence around it."""
+    if not text:
+        raise ValueError("empty response")
+    cleaned = _FENCE.sub("", text.strip())
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        start, end = cleaned.find("{"), cleaned.rfind("}")
+        if start == -1 or end <= start:
+            raise
+        return json.loads(cleaned[start:end + 1])
+
+
+def chat_json(client: ChatClient, messages: list[dict], validate=None, attempts: int = 2) -> dict:
+    """Ask for JSON; if it doesn't parse or validate, send the error back and retry once."""
+    msgs = list(messages)
+    last_err: Exception | None = None
+    for _ in range(attempts):
+        reply = client.chat(msgs, json_mode=True)
+        try:
+            data = parse_json(reply.content)
+            if validate:
+                validate(data)
+            return data
+        except (ValueError, KeyError, TypeError) as err:
+            last_err = err
+            msgs = msgs + [
+                {"role": "assistant", "content": reply.content or ""},
+                {"role": "user", "content": f"That was not valid: {err}. Reply with only the corrected JSON."},
+            ]
+    raise ValueError(f"LLM output failed validation: {last_err}")

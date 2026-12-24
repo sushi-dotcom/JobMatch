@@ -1,0 +1,5 @@
+SAMPLE PERSONA (made up for evaluation)
+Computer Science graduate (2026), Pune. Looking for junior frontend or full-stack developer roles, open to remote.
+Skills: JavaScript, TypeScript, React, Next.js, HTML, CSS, Tailwind, Node.js, REST APIs, Git.
+Internship: 6-month frontend intern at a SaaS company - built dashboard pages in React and improved page load time.
+Projects: Expense tracker web app (React + Firebase), personal portfolio site.

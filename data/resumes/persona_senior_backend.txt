@@ -1,0 +1,4 @@
+SAMPLE PERSONA (made up for evaluation)
+Senior backend engineer, 7 years of experience, Hyderabad. Wants senior or staff backend / platform engineering roles.
+Skills: Java, Spring Boot, Go, Kubernetes, AWS, PostgreSQL, Kafka, microservices, system design.
+Experience: Led a team of 5 building payment processing services handling millions of transactions per day.

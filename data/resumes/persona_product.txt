@@ -1,0 +1,5 @@
+SAMPLE PERSONA (made up for evaluation)
+MBA student, Bengaluru, previously 2 years as a business analyst at an IT services firm. Wants associate product manager or product analyst roles.
+Skills: product requirements, user research, roadmapping, Jira, Figma, SQL, A/B testing, stakeholder management.
+Experience: Business analyst - wrote requirement documents and coordinated releases with engineering teams.
+Projects: Redesigned onboarding flow for a fintech app in a case competition; defined success metrics and ran user interviews.

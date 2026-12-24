@@ -1,0 +1,5 @@
+SAMPLE PERSONA (made up for evaluation)
+Final-year B.Com student, Delhi. Wants entry-level data analyst or business analyst roles, in India or remote.
+Skills: SQL, Excel (pivot tables, VLOOKUP), Power BI, Tableau, basic Python (Pandas), statistics.
+Internship: 3-month analytics intern at a retail startup - built weekly sales dashboards in Power BI and cleaned order data with SQL.
+Project: Customer churn analysis for a telecom dataset with Python and logistic regression.

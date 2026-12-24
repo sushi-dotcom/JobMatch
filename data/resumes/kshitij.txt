@@ -1,0 +1,73 @@
+  Kshitij Verma
+ B.Tech, Chemical Engineering, IIT Guwahati | github.com/sushi-dotcom |
+  linkedin.com/in/kshitij-verma-24038a2a2
+
+Education
+ Indian Institute of Technology, Guwahati  2023 – 2027
+ B.Tech., Chemical Engineering  Guwahati, India
+Experience
+ Artesian Software Technologies LLP  May 2026 – Jul. 2026
+ Data Science Intern  Remote
+ • Built a full-stack AI web app that uses the Gemini Vision API to generate product descriptions for vintage
+
+  cards from images
+ • Built a Node.js/Express backend proxy that fixed CORS failures and kept API keys server-side instead of in
+
+  the browser
+ • Enabled non-technical staff to generate listing descriptions on demand, removing a manual writing bottleneck
+
+
+Projects
+ LLM Lead-Enrichment Pipeline  Dec. 2026
+ n8n, Groq LLM API, Google Sheets API, JavaScript  GitHub
+  • Built a pipeline that scrapes company websites, prompts an LLM for structured JSON (customer profile, likely
+
+  conversion issue, personalised outreach line) and writes results back via the Sheets API
+  • Wrote a JavaScript output-validation step that cleans and parses model responses and flags invalid JSON for
+
+  human review instead of writing bad rows
+  • Handled API rate limits with retries and backoff, and fixed out-of-memory crashes with idempotent,
+
+  status-filtered batch runs
+  • Reached a 90% clean completion rate (18/20 companies); switched models from the API docs after a provider
+
+  deprecation
+
+
+ Autolyrics: Whisper Fine-Tuning for Sung Lyrics  Jul. 2026 – Aug. 2026
+ PyTorch, Hugging Face Transformers, PEFT (LoRA)  GitHub
+  • Fine-tuned Whisper-small with LoRA adapters (r = 16) for singing-voice transcription on an open lyrics-audio
+
+  dataset
+  • Cut WER from 82.6% to 67.9% (17.7% relative) versus zero-shot on the same validation clips; 62.9% WER
+
+  on the full test set
+
+
+ Fraud Detection Model  Nov. 2025 – Jan. 2026
+ XGBoost, Isolation Forest, K-Means, Streamlit  GitHub
+  • Engineered a hybrid XGBoost + unsupervised (Isolation Forest, K-Means) pipeline, reaching a 75% fraud
+
+  detection rate
+  • Cut false positives by 30% and lifted F1 by 12% with Information Value (IV)-based feature selection
+
+
+
+
+ Polymer Glass Transition Temperature (Tg) Prediction  Mar. 2026 – Apr. 2026
+ Course Project, IIT Guwahati: Python, Scikit-learn, Streamlit  GitHub
+  • Built a custom SMILES-to-descriptor pipeline, benchmarked four regressors (best R2 = 0.61) and deployed it as
+
+  a Streamlit app
+
+Technical Skills
+ Languages: Python, JavaScript, SQL, C++
+ LLMs & AI: Prompt Engineering, Structured Outputs (JSON), LLM APIs (Groq, Gemini), Output Validation,
+ LoRA Fine-Tuning, Hugging Face Transformers
+ ML & Data: PyTorch, Scikit-learn, XGBoost, Pandas, NumPy
+ Tools: n8n, Node.js, Express, REST APIs, Git, GitHub, Streamlit, Power BI
+
+Achievements & Leadership
+ Ranked 1st among 650+ participants in ProductPro 3.0 (product case competition), SWC IIT Guwahati  2026
+ Hospitality Head, Spirit’25: led a 20-member team running logistics for artists and VIP guests  2025
+
