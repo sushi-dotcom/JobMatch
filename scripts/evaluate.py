@@ -1,4 +1,4 @@
-"""Compare methods on your hand labels and write results.md.
+"""Compare methods on the labels in data/labels.csv and write results.md.
 
     python scripts/evaluate.py
 """
@@ -20,8 +20,9 @@ labels["relevant"] = labels["relevant"].astype(int)
 table = evaluate(runs, labels, k=5)
 print(table.to_string(index=False))
 md = ["# Results", "",
-      f"{labels['resume_id'].nunique()} resumes, {len(labels)} hand-labelled (resume, job) pairs, "
-      f"{int(labels['relevant'].sum())} marked relevant.", "",
+      f"{labels['resume_id'].nunique()} resumes, {len(labels)} labelled (resume, job) pairs, "
+      f"{int(labels['relevant'].sum())} marked relevant. Labels were drafted by an LLM judge "
+      "from each job's title, level and company, then reviewed and corrected by hand.", "",
       table.to_markdown(index=False)]
 (ROOT / "results.md").write_text("\n".join(md) + "\n")
 print("\nwrote results.md")
