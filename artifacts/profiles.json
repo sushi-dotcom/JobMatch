@@ -1,0 +1,164 @@
+{
+  "kshitij": {
+    "target_roles": [
+      "Machine Learning Engineer",
+      "Data Scientist",
+      "AI Engineer"
+    ],
+    "skills": [
+      "Python",
+      "JavaScript",
+      "SQL",
+      "C++",
+      "PyTorch",
+      "Scikit-learn",
+      "XGBoost",
+      "Pandas",
+      "NumPy",
+      "Node.js",
+      "Express",
+      "REST APIs",
+      "Git",
+      "GitHub",
+      "Streamlit"
+    ],
+    "years_experience": 0.25,
+    "seniority": "entry",
+    "preferred_locations": [
+      "Guwahati, India",
+      "Remote"
+    ],
+    "open_to_remote": true,
+    "summary": "A B.Tech Chemical Engineering student at IIT Guwahati with hands\u2011on experience building AI/ML applications, LLM pipelines, and full\u2011stack web tools using Python, JavaScript and modern ML frameworks."
+  },
+  "persona_data_analyst": {
+    "target_roles": [
+      "Data Analyst",
+      "Business Analyst",
+      "Business Intelligence Analyst"
+    ],
+    "skills": [
+      "SQL",
+      "Excel",
+      "Power BI",
+      "Tableau",
+      "Python",
+      "Pandas",
+      "Statistics",
+      "Logistic Regression",
+      "Data Cleaning",
+      "Dashboard Development",
+      "VLOOKUP",
+      "Pivot Tables"
+    ],
+    "years_experience": 0.25,
+    "seniority": "entry",
+    "preferred_locations": [
+      "Delhi",
+      "India"
+    ],
+    "open_to_remote": true,
+    "summary": "Final-year B.Com student from Delhi with a 3\u2011month analytics internship, skilled in SQL, Excel, Power\u202fBI, Tableau and Python, seeking entry\u2011level data or business analyst roles."
+  },
+  "persona_frontend": {
+    "target_roles": [
+      "Junior Frontend Developer",
+      "Junior Full Stack Developer",
+      "Frontend Engineer",
+      "Web Developer"
+    ],
+    "skills": [
+      "JavaScript",
+      "TypeScript",
+      "React",
+      "Next.js",
+      "HTML",
+      "CSS",
+      "Tailwind",
+      "Node.js",
+      "REST APIs",
+      "Git",
+      "Firebase"
+    ],
+    "years_experience": 0.25,
+    "seniority": "entry",
+    "preferred_locations": [
+      "Pune"
+    ],
+    "open_to_remote": true,
+    "summary": "Recent Computer Science graduate with a 6\u2011month frontend internship, skilled in modern web technologies and seeking junior frontend or full\u2011stack roles."
+  },
+  "persona_marketing": {
+    "target_roles": [
+      "Growth Marketing Specialist",
+      "Performance Marketing Analyst",
+      "Digital Marketing Coordinator"
+    ],
+    "skills": [
+      "Google Ads",
+      "Meta Ads",
+      "SEO",
+      "Content Writing",
+      "Email Marketing",
+      "Google Analytics",
+      "Social Media"
+    ],
+    "years_experience": 1,
+    "seniority": "entry",
+    "preferred_locations": [
+      "Mumbai"
+    ],
+    "open_to_remote": true,
+    "summary": "Marketing graduate with one year of agency experience running paid campaigns and reporting on acquisition metrics, seeking growth or performance marketing roles."
+  },
+  "persona_product": {
+    "target_roles": [
+      "Associate Product Manager",
+      "Product Analyst",
+      "Business Analyst"
+    ],
+    "skills": [
+      "product requirements",
+      "user research",
+      "roadmapping",
+      "Jira",
+      "Figma",
+      "SQL",
+      "A/B testing",
+      "stakeholder management"
+    ],
+    "years_experience": 2,
+    "seniority": "entry",
+    "preferred_locations": [
+      "Bengaluru"
+    ],
+    "open_to_remote": true,
+    "summary": "MBA student with two years of business analyst experience in IT services, skilled in product requirements, user research, and analytics, seeking associate product manager or product analyst roles."
+  },
+  "persona_senior_backend": {
+    "target_roles": [
+      "Senior Backend Engineer",
+      "Staff Backend Engineer",
+      "Platform Engineer",
+      "Backend Lead"
+    ],
+    "skills": [
+      "Java",
+      "Spring Boot",
+      "Go",
+      "Kubernetes",
+      "AWS",
+      "PostgreSQL",
+      "Kafka",
+      "microservices",
+      "system design"
+    ],
+    "years_experience": 7,
+    "seniority": "senior",
+    "preferred_locations": [
+      "Hyderabad"
+    ],
+    "open_to_remote": true,
+    "summary": "Senior backend engineer with 7 years of experience in Java, Go, and cloud-native microservices, seeking senior or staff backend/platform roles."
+  }
+}

@@ -1,0 +1,258 @@
+{
+  "kshitij": {
+    "tool_calls": [
+      {
+        "tool": "filter_jobs",
+        "args": {
+          "experience_levels": [
+            "Entry level",
+            "Internship",
+            "Associate"
+          ],
+          "job_ids": [
+            "3898155827",
+            "3891298676",
+            "3902881393",
+            "3901939570",
+            "3901935934",
+            "3901938023",
+            "3902358993",
+            "3901379604",
+            "3901394005",
+            "3901354694",
+            "3901359087",
+            "3901940097",
+            "3901380062",
+            "3884924121",
+            "3901938088",
+            "3901377685",
+            "3901392455",
+            "3904385647",
+            "3902754520",
+            "3902350998"
+          ],
+          "remote_only": true
+        }
+      },
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3904385647"
+        }
+      },
+      {
+        "tool": "filter_jobs",
+        "args": {
+          "experience_levels": [
+            "Entry level",
+            "Internship",
+            "Associate"
+          ],
+          "job_ids": [
+            "3898155827",
+            "3891298676",
+            "3902881393",
+            "3901939570",
+            "3901935934",
+            "3901938023",
+            "3902358993",
+            "3901379604",
+            "3901394005",
+            "3901354694",
+            "3901359087",
+            "3901940097",
+            "3901380062",
+            "3884924121",
+            "3901938088",
+            "3901377685",
+            "3901392455",
+            "3904385647",
+            "3902754520",
+            "3902350998"
+          ],
+          "remote_only": false
+        }
+      },
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3898155827"
+        }
+      },
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3902754520"
+        }
+      }
+    ],
+    "fallback": false
+  },
+  "persona_data_analyst": {
+    "tool_calls": [
+      {
+        "tool": "filter_jobs",
+        "args": {
+          "experience_levels": [
+            "Entry level",
+            "Associate",
+            "Internship"
+          ],
+          "job_ids": [
+            "3902340797",
+            "3904408464",
+            "3906251726",
+            "3901641401",
+            "3901389294",
+            "3904951413",
+            "3904964385",
+            "3903475789",
+            "3905882624",
+            "3901465075",
+            "3902366146",
+            "3894985795",
+            "3895542866",
+            "3901949552",
+            "3884915177",
+            "3902782725",
+            "3902758930",
+            "3884989889",
+            "3901346716",
+            "3885104536"
+          ]
+        }
+      },
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3903475789"
+        }
+      }
+    ],
+    "fallback": false
+  },
+  "persona_frontend": {
+    "tool_calls": [],
+    "fallback": false,
+    "tool_error": "Error code: 400 - {'error': {'message': 'Tool call validation failed: tool call validation failed: parameters for tool filter_jobs did not match schema: errors: [`/location_contains`: expected string,"
+  },
+  "persona_marketing": {
+    "tool_calls": [
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3905869938"
+        }
+      },
+      {
+        "tool": "filter_jobs",
+        "args": {
+          "experience_levels": [
+            "Entry level"
+          ],
+          "job_ids": [
+            "3899538386",
+            "3905828771",
+            "3905869938",
+            "3905874187",
+            "3902923601",
+            "3902787335",
+            "3885104536",
+            "3905381010",
+            "3904922623",
+            "3888800148"
+          ]
+        }
+      },
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3905828771"
+        }
+      },
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3899538386"
+        }
+      },
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3905874187"
+        }
+      }
+    ],
+    "fallback": false
+  },
+  "persona_product": {
+    "tool_calls": [],
+    "fallback": false,
+    "tool_error": "Error code: 400 - {'error': {'message': 'Tool call validation failed: tool call validation failed: parameters for tool filter_jobs did not match schema: errors: [`/location_contains`: expected string,"
+  },
+  "persona_senior_backend": {
+    "tool_calls": [
+      {
+        "tool": "filter_jobs",
+        "args": {
+          "experience_levels": [
+            "Senior",
+            "Lead",
+            "Staff",
+            "Platform Engineer",
+            "Backend Engineer"
+          ],
+          "job_ids": [
+            "3902352385",
+            "3891019418",
+            "3895520855",
+            "3905883554",
+            "3901393128",
+            "3894946364",
+            "3904574901",
+            "3904951426",
+            "3904504578",
+            "3901353754",
+            "3905851488",
+            "3903805306",
+            "3905879958",
+            "3904069293",
+            "3901957252",
+            "3901374483",
+            "3898168561",
+            "3890890558",
+            "3901607925",
+            "3885805691"
+          ],
+          "location_contains": "Hyderabad",
+          "remote_only": false
+        }
+      },
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3904574901"
+        }
+      },
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3903805306"
+        }
+      },
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3891019418"
+        }
+      },
+      {
+        "tool": "get_job_details",
+        "args": {
+          "job_id": "3885805691"
+        }
+      }
+    ],
+    "fallback": false
+  }
+}

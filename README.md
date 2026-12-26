@@ -34,15 +34,20 @@ resume ──► LLM extracts a profile (JSON: roles, skills, seniority, locatio
 
 ## Results
 
-_Fill in from `results.md` after running the evaluation; do not estimate._
+The LLM re-ranker nearly doubles precision@5 over keyword search (0.667 vs 0.367), and its first result was relevant for every test resume.
 
 | Method | precision@5 | MRR |
 |---|---|---|
-| BM25 (keyword) | – | – |
-| Embeddings | – | – |
-| Embeddings + LLM re-rank | – | – |
+| BM25 (keyword baseline) | 0.367 | 0.435 |
+| Embeddings (MiniLM + FAISS) | 0.333 | 0.528 |
+| **Embeddings + LLM re-rank** | **0.667** | **1.000** |
 
-**Setup:** 6 resumes (mine + 5 made-up personas in `data/resumes/`), top-10 results from each method pooled and labelled by hand as relevant or not (`data/labels.csv`).
+**Setup:** 6 resumes (mine + 5 made-up personas in `data/resumes/`) searched against 800 LinkedIn postings. The top-10 results of every method were pooled and labelled by hand, 1 if the person would reasonably apply and 0 if not: 119 pairs, 42 relevant (`data/labels.csv`). Unlabelled results count as not relevant. Re-ranking used `openai/gpt-oss-120b` on Groq.
+
+**What it shows:**
+- Embeddings alone did not beat BM25 on precision here; they mostly surfaced similar-sounding roles at the wrong seniority. The gain came from the LLM judging level and role fit.
+- In the run, the provider rejected a tool call for 2 of the 6 resumes; the re-ranker finished those without tools instead of falling back, so all 6 got LLM rankings (`artifacts/traces.json`).
+- The set is small and labelled by one person, so read these as indicative, not definitive.
 
 ## Design decisions
 
