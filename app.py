@@ -121,6 +121,31 @@ textarea { font-family: 'Source Serif 4', Georgia, serif !important; font-size: 
   .jm-p1, .jm-p2, .jm-p3 { order: 0; }
   .jm-step { height: 36px !important; font-size: 22px; border-radius: 0 0 6px 6px; }
 }
+/* background, masthead band, panels */
+.stApp {
+  background-color: var(--paper);
+  background-image: radial-gradient(#D6DAD2 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.jm-mast {
+  background: var(--pine); color: #FFFFFF; border-bottom: none;
+  margin: -4.5rem calc(50% - 50vw) 30px; padding: 70px calc(50vw - 50%) 26px;
+}
+.jm-mast .jm-word { color: #FFFFFF; }
+.jm-mast .jm-dek { color: #D9E6E0; }
+.jm-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.jm-fact { background: rgba(255,255,255,0.12); color: #FFFFFF; border-radius: 999px;
+  padding: 4px 12px; font-size: 14px; }
+.stApp [data-testid="stVerticalBlockBorderWrapper"]:has(textarea) {
+  background: #FFFFFF; border: 1px solid var(--rule) !important; border-radius: 10px;
+  padding: 6px 8px;
+}
+.jm-results { background: #E4ECF0; border-radius: 10px; padding: 4px 18px 10px; margin-top: 18px; }
+.jm-results .jm-h { margin-top: 18px; color: var(--silver); }
+.jm-podium { background: transparent; padding: 18px 0 0; }
+.jm-read-box { background: #FFFFFF; border-left: 4px solid var(--pine); border-radius: 6px;
+  padding: 12px 16px; margin: 8px 0 4px; }
+.jm-read-box .jm-read { margin: 0; }
 </style>
 """
 
@@ -216,13 +241,18 @@ st.markdown(
     '<div class="jm-mast"><div class="jm-word">JobMatch</div>'
     '<div class="jm-dek">Paste your resume and get a short list of jobs worth applying to, '
     'each with the reason it fits.</div>'
-    f'<div class="jm-count">Searching {svc.n_jobs} LinkedIn job postings.</div></div>',
+    '<div class="jm-facts">'
+    f'<span class="jm-fact">{svc.n_jobs} LinkedIn postings</span>'
+    '<span class="jm-fact">3 ways to match</span>'
+    '<span class="jm-fact">Tested on 119 labelled pairs</span></div></div>',
     unsafe_allow_html=True)
 
-upload = st.file_uploader("Upload your resume as a PDF or text file", type=["pdf", "txt"])
-resume = st.text_area("Or paste it here", height=190,
-                      value=read_upload(upload) if upload else "",
-                      placeholder="Education, skills, projects, internships, and the roles you want.")
+panel = st.container(border=True)
+with panel:
+    upload = st.file_uploader("Upload your resume as a PDF or text file", type=["pdf", "txt"])
+    resume = st.text_area("Or paste it here", height=190,
+                          value=read_upload(upload) if upload else "",
+                          placeholder="Education, skills, projects, internships, and the roles you want.")
 
 methods = ["dense+llm", "dense", "bm25"] if llm_on else ["dense", "bm25"]
 method = st.radio("How to match", methods, format_func=METHOD_TILES.get, horizontal=True)
@@ -249,7 +279,7 @@ if go:
 
     if res.profile:
         st.markdown('<div class="jm-h">How your resume was read</div>'
-                    f'<div class="jm-read">{profile_sentence(res.profile)}</div>',
+                    f'<div class="jm-read-box"><div class="jm-read">{profile_sentence(res.profile)}</div></div>',
                     unsafe_allow_html=True)
 
     label = {"dense+llm": "AI review", "dense": "meaning match", "bm25": "keyword match"}[method]
@@ -261,7 +291,8 @@ if go:
                     'Switch it off to see jobs in any location.</div>', unsafe_allow_html=True)
     top, rest = res.results[:3], res.results[3:]
     if top:
-        st.markdown(podium(top), unsafe_allow_html=True)
+        st.markdown(f'<div class="jm-results"><div class="jm-h">Top 3</div>{podium(top)}</div>',
+                    unsafe_allow_html=True)
         for i, r in enumerate(top, start=1):
             with st.expander(f"Full posting for place {i}: {r['title']}"):
                 st.write(r["description"][:2500] or "This posting has no description in the dataset.")
