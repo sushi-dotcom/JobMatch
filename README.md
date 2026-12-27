@@ -72,7 +72,7 @@ The LLM re-ranker nearly doubles precision@5 over keyword search (0.667 vs 0.367
 ## Run it
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # app + data scripts + tests
 python -m pytest -q tests                      # offline tests, no API calls
 
 # 1. data (Kaggle postings.csv from arshkon/linkedin-job-postings)

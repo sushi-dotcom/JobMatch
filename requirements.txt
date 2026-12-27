@@ -1,3 +1,7 @@
+# Runtime dependencies (the web app and API). CPU-only PyTorch keeps installs small:
+# the default PyTorch wheel bundles GPU libraries this app never uses.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
 pandas>=2.0
 numpy>=1.26
 scikit-learn>=1.4
@@ -7,9 +11,5 @@ sentence-transformers>=3.0
 openai>=1.40
 streamlit>=1.38
 pypdf>=4.0
-datasets>=2.20
-tabulate>=0.9
-pytest>=8.0
 fastapi>=0.110
 uvicorn>=0.29
-httpx>=0.27
