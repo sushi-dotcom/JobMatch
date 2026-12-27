@@ -7,7 +7,9 @@ ENV HOME=/home/user PATH=/home/user/.local/bin:$PATH \
     HF_HOME=/home/user/.cache/huggingface PYTHONUNBUFFERED=1
 
 COPY --chown=user requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# CPU-only PyTorch keeps the image small (the default wheel bundles GPU libraries).
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+ && pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=user . .
 USER user
@@ -18,4 +20,4 @@ RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTr
 EXPOSE 7860
 # APP=ui (default) -> Streamlit app, APP=api -> REST API (docs at /docs)
 ENV APP=ui PORT=7860
-CMD ["./start.sh"]
+CMD ["sh", "start.sh"]
