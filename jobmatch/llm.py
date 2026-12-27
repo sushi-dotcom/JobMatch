@@ -35,15 +35,18 @@ class OpenAICompatibleClient:
     """Default: Groq. Retries on rate limits and transient errors with backoff."""
 
     def __init__(self, model: str | None = None, base_url: str | None = None,
-                 api_key: str | None = None, max_retries: int = 4):
+                 api_key: str | None = None, max_retries: int = 4,
+                 timeout: float | None = None, max_backoff: float = 30):
         from openai import OpenAI
 
         self.model = model or os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
         self.client = OpenAI(
             base_url=base_url or os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
             api_key=api_key or os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY"),
+            timeout=timeout, max_retries=0,  # retries are handled below
         )
         self.max_retries = max_retries
+        self.max_backoff = max_backoff
 
     def chat(self, messages, tools=None, json_mode=False, temperature=0.0) -> Reply:
         kwargs: dict[str, Any] = {"model": self.model, "messages": messages,
@@ -66,7 +69,7 @@ class OpenAICompatibleClient:
                 status = getattr(err, "status_code", None)
                 if status is not None and status < 500 and status != 429:
                     raise
-                time.sleep(min(2 ** attempt * 2, 30))
+                time.sleep(min(2 ** attempt * 2, self.max_backoff))
         raise RuntimeError("unreachable")
 
 

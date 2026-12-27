@@ -201,3 +201,21 @@ def test_final_request_after_max_tool_rounds_has_no_tool_history(jobs):
     res = Matcher(jobs, fake_embed, TrackingLLM()).match("python llm", method="dense+llm", k=3, n_candidates=6)
     assert res.trace["fallback"] is False and not res.trace.get("retried_without_tools")
     assert len(res.trace["tool_calls"]) == 5 and res.results[0]["job_id"] == "2"
+
+
+def test_interactive_limits_cap_tool_rounds_and_detail_length(jobs):
+    from jobmatch.rerank import run_tool
+    res = Matcher(jobs, fake_embed, TrackingLLM(),
+                  rerank_options={"max_rounds": 2, "detail_chars": 20, "time_budget": 30}).match(
+        "python llm", method="dense+llm", k=3, n_candidates=6)
+    assert len(res.trace["tool_calls"]) == 2 and res.trace["fallback"] is False
+    j = jobs.set_index("job_id", drop=False)
+    assert len(run_tool("get_job_details", {"job_id": "1"}, j, {"1"}, 20)["description"]) <= 20
+
+
+def test_time_budget_stops_tool_rounds(jobs):
+    res = Matcher(jobs, fake_embed, TrackingLLM(),
+                  rerank_options={"time_budget": 0.0001}).match(
+        "python llm", method="dense+llm", k=3, n_candidates=6)
+    assert res.trace.get("time_budget_hit") or len(res.trace["tool_calls"]) <= 1
+    assert res.results[0]["job_id"] == "2"

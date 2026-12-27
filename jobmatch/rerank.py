@@ -9,6 +9,7 @@ If anything goes wrong, we fall back to the retriever's order, so the app never 
 from __future__ import annotations
 
 import json
+import time
 
 import pandas as pd
 
@@ -64,13 +65,14 @@ def job_card(row) -> dict:
             "snippet": row["description"][:300]}
 
 
-def run_tool(name: str, args: dict, jobs: pd.DataFrame, allowed: set[str]) -> dict:
+def run_tool(name: str, args: dict, jobs: pd.DataFrame, allowed: set[str],
+             detail_chars: int = 1500) -> dict:
     if name == "get_job_details":
         jid = str(args.get("job_id", ""))
         if jid not in allowed:
             return {"error": f"unknown job_id {jid}"}
         row = jobs.loc[jid]
-        return {"job_id": jid, "title": row["title"], "description": row["description"][:1500]}
+        return {"job_id": jid, "title": row["title"], "description": row["description"][:detail_chars]}
     if name == "filter_jobs":
         ids = [str(i) for i in args.get("job_ids", []) if str(i) in allowed]
         sub = jobs.loc[ids]
@@ -121,8 +123,14 @@ def _flatten_tool_history(messages: list[dict]) -> list[dict]:
 
 
 def rerank(client: ChatClient, profile: dict, candidate_ids: list[str],
-           jobs: pd.DataFrame, use_tools: bool = True) -> tuple[list[dict], dict]:
-    """Returns (ranking, trace). trace records tool calls and whether we fell back."""
+           jobs: pd.DataFrame, use_tools: bool = True, max_rounds: int = MAX_TOOL_ROUNDS,
+           detail_chars: int = 1500, time_budget: float | None = None) -> tuple[list[dict], dict]:
+    """Returns (ranking, trace). trace records tool calls and whether we fell back.
+
+    max_rounds, detail_chars and time_budget (seconds) trade thoroughness for speed: the web
+    app uses tighter values than the evaluation so a visitor is not kept waiting.
+    """
+    deadline = time.monotonic() + time_budget if time_budget else None
     jobs = jobs.set_index("job_id", drop=False)
     allowed = set(candidate_ids)
     cards = [job_card(jobs.loc[j]) for j in candidate_ids]
@@ -135,7 +143,10 @@ def rerank(client: ChatClient, profile: dict, candidate_ids: list[str],
     try:
         data = None
         if use_tools:
-            for _ in range(MAX_TOOL_ROUNDS):
+            for _ in range(max_rounds):
+                if deadline and time.monotonic() > deadline:
+                    trace["time_budget_hit"] = True
+                    break
                 try:
                     reply = client.chat(messages, tools=TOOLS)
                 except Exception as err:
@@ -160,7 +171,7 @@ def rerank(client: ChatClient, profile: dict, candidate_ids: list[str],
                         args = json.loads(call.arguments or "{}")
                     except json.JSONDecodeError:
                         args = {}
-                    result = run_tool(call.name, args, jobs, allowed)
+                    result = run_tool(call.name, args, jobs, allowed, detail_chars)
                     trace["tool_calls"].append({"tool": call.name, "args": args})
                     messages.append({"role": "tool", "tool_call_id": call.id,
                                      "content": json.dumps(result)})

@@ -237,8 +237,15 @@ if not resume.strip():
     st.caption("Add your resume above to search.")
 
 if go:
-    with st.spinner("Reading your resume and ranking jobs. AI review takes up to 30 seconds."):
+    import time as _time
+    t0 = _time.monotonic()
+    with st.status("Reading your resume", expanded=False) as status:
+        if llm_on:
+            svc.profile(resume)  # cached, so match() below reuses it
+        status.update(label="AI is reviewing the 20 closest jobs" if method == "dense+llm"
+                      else "Ranking jobs")
         res = svc.match(resume, method=method, k=k, remote_only=remote_only)
+        status.update(label=f"Done in {_time.monotonic() - t0:.0f} seconds", state="complete")
 
     if res.profile:
         st.markdown('<div class="jm-h">How your resume was read</div>'

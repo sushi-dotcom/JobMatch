@@ -33,8 +33,14 @@ def make_embedder():
 
 
 def make_client():
+    """Client for interactive use: short timeouts and few retries, so a visitor gets an answer
+    in well under a minute. The evaluation scripts build their own, more patient client."""
     has_key = bool(os.getenv("GROQ_API_KEY") or os.getenv("LLM_API_KEY"))
-    return OpenAICompatibleClient() if has_key else None
+    return OpenAICompatibleClient(max_retries=2, timeout=30, max_backoff=6) if has_key else None
+
+
+# Tighter than the evaluation (5 rounds, full 1,500-character details, no time limit).
+INTERACTIVE_RERANK = {"max_rounds": 2, "detail_chars": 800, "time_budget": 35}
 
 
 class ProfileCache:
@@ -73,7 +79,8 @@ class MatchService:
 
     @classmethod
     def from_env(cls) -> "MatchService":
-        return cls(Matcher(load_jobs(), make_embedder(), make_client()))
+        return cls(Matcher(load_jobs(), make_embedder(), make_client(),
+                           rerank_options=INTERACTIVE_RERANK))
 
     @property
     def llm_enabled(self) -> bool:

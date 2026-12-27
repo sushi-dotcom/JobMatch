@@ -25,7 +25,7 @@ class MatchResult:
 
 class Matcher:
     def __init__(self, jobs: pd.DataFrame, embed: Embedder, client: ChatClient | None = None,
-                 dense: DenseRetriever | None = None):
+                 dense: DenseRetriever | None = None, rerank_options: dict | None = None):
         self.jobs = jobs.reset_index(drop=True)
         self.by_id = self.jobs.set_index("job_id", drop=False)
         texts = [job_text(r) for _, r in self.jobs.iterrows()]
@@ -33,6 +33,7 @@ class Matcher:
         self.bm25 = BM25Retriever(ids, texts)
         self.dense = dense or DenseRetriever.build(ids, texts, embed)
         self.client = client
+        self.rerank_options = rerank_options or {}
 
     def profile(self, resume_text: str) -> dict | None:
         return extract_profile(self.client, resume_text) if self.client else None
@@ -55,12 +56,14 @@ class Matcher:
             return MatchResult(method, query, profile, self._rows(hits[:k], "retrieval_score"))
 
         cand = [jid for jid, _ in hits]
-        ranking, trace = rerank(self.client, profile or {"summary": query}, cand, self.jobs)
+        ranking, trace = rerank(self.client, profile or {"summary": query}, cand, self.jobs,
+                                **self.rerank_options)
         if trace["fallback"]:
             # One retry without tools: a simpler request that fails far less often.
             first_error = trace.get("error")
+            opts = {k: v for k, v in self.rerank_options.items() if k != "max_rounds"}
             ranking, trace = rerank(self.client, profile or {"summary": query}, cand, self.jobs,
-                                    use_tools=False)
+                                    use_tools=False, **opts)
             trace["retried_without_tools"] = True
             trace["first_error"] = first_error
         rows = []
