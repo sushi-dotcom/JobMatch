@@ -56,6 +56,7 @@ The LLM re-ranker nearly doubles precision@5 over keyword search (0.667 vs 0.367
 - **Reliable LLM output.** JSON is validated against a schema; invalid output is sent back to the model once with the error, made-up job IDs are dropped, and if the LLM fails entirely the app falls back to the retrieval order instead of breaking. Rate limits are retried with backoff.
 - **API built like a service.** Indexes are built once at startup, not per request. Inputs are validated (resume length, method, k ≤ 20) and bad requests get a 422. A missing API key returns 503 and an LLM failure returns 502 instead of crashing. Each LLM profile is cached by a hash of the resume (LRU, thread-safe), so repeat requests skip the LLM call. Every request logs its method, result count and latency.
 - **Tool use, not a single prompt.** The re-ranker sees short job cards and can call `get_job_details` or `filter_jobs` when a card is not enough. Every call is logged in the app's "Agent trace".
+- **Fast mode for the live app.** The evaluation let the re-ranker use up to 5 tool rounds with full job details. The app caps it at 2 rounds, shorter details and a 35-second budget, with shorter timeouts and fewer retries, so a visitor gets an answer in well under a minute instead of waiting on rate-limit retries.
 
 ## Limitations
 
