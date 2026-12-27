@@ -2,7 +2,7 @@
 
 I was applying to 15+ roles a month and keyword job search kept showing me senior roles or irrelevant ones. JobMatch is a small project to learn how retrieval, re-ranking and evaluation work in practice: paste a resume and get the best-fitting jobs, each with a reason.
 
-**Live demo:** _add your Hugging Face Spaces link_
+**Live demo:** [jobmatch-iitg.streamlit.app](https://jobmatch-iitg.streamlit.app) (free hosting sleeps when idle; the first load takes about a minute)
 
 ## How it works
 
@@ -30,7 +30,7 @@ resume ──► LLM extracts a profile (JSON: roles, skills, seniority, locatio
 | Re-ranking | LLM with function calling | Judges seniority and fit better than similarity alone; can read a full description or filter by remote/location/level when unsure |
 | Evaluation | Hand labels, precision@5 and MRR | Measures whether each step actually helps |
 | API | FastAPI, Pydantic, Uvicorn | `/match`, `/profile` and `/health` endpoints with input validation, clear error codes, profile caching and request logging |
-| App | Streamlit, Docker, Hugging Face Spaces | Live demo |
+| App | Streamlit on Streamlit Community Cloud; Docker image for any container host | Live demo |
 
 ## Results
 
@@ -108,9 +108,11 @@ Docker: `docker build -t jobmatch .` then `docker run -p 7860:7860 jobmatch` for
 
 Or open `run_on_colab.ipynb` in Google Colab and run the cells top to bottom.
 
-### Deploy on Hugging Face Spaces
+### Deploy
 
-Create a new Space with the **Docker** SDK, push this repo to it (including `data/jobs.csv`), and add `GROQ_API_KEY` under Settings → Variables and secrets. The Dockerfile serves the app on port 7860. For a public API too, create a second Space from the same repo with the variable `APP=api`.
+**Streamlit Community Cloud (live demo):** sign in at share.streamlit.io with GitHub, create an app from this repo with main file `app.py` and Python 3.12, and add `GROQ_API_KEY = "..."` under Secrets.
+
+**Docker (any container host):** `docker build -t jobmatch .` then `docker run -p 7860:7860 -e GROQ_API_KEY=... jobmatch`; add `-e APP=api` to serve the REST API instead.
 
 ## Project layout
 
