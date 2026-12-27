@@ -36,10 +36,10 @@ CSS = """
   font-family: 'Archivo', sans-serif; font-stretch: 125%; font-weight: 800;
   font-size: 44px; letter-spacing: -0.02em; line-height: 1; margin: 0; color: var(--ink);
 }
-.jm-dek { font-size: 17px; color: var(--muted); margin: 10px 0 0; max-width: 34em; line-height: 1.45; }
+.jm-dek { font-size: 16px; color: var(--muted); margin: 10px 0 0; max-width: 34em; line-height: 1.45; }
 .jm-count { font-size: 14px; color: var(--muted); margin-top: 6px; }
 
-.jm-h { font-stretch: 112%; font-weight: 700; font-size: 20px; margin: 36px 0 4px; color: var(--ink); }
+.jm-h { font-stretch: 112%; font-weight: 700; font-size: 16px; margin: 40px 0 4px; color: var(--pine); }
 .jm-sub { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
 
 .jm-read { font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.6;
@@ -49,7 +49,7 @@ CSS = """
   border-top: 1px solid var(--rule); padding: 22px 0 10px; }
 .jm-rank { font-stretch: 62%; font-weight: 700; font-size: 44px; line-height: 0.9;
   color: var(--ink); font-variant-numeric: tabular-nums; }
-.jm-title { font-weight: 700; font-size: 19px; line-height: 1.3; margin: 0; color: var(--ink); }
+.jm-title { font-weight: 700; font-size: 16px; line-height: 1.3; margin: 0; color: var(--ink); }
 .jm-co { font-weight: 400; color: var(--ink); }
 .jm-meta { font-size: 14px; color: var(--muted); margin: 4px 0 10px; }
 .jm-meta span + span::before { content: ", "; }
@@ -57,7 +57,7 @@ CSS = """
   background: linear-gradient(transparent 18%, var(--mark) 18%, var(--mark) 88%, transparent 88%);
   padding: 0 6px; margin: 2px 0 8px -6px; }
 .jm-fit-low { background: linear-gradient(transparent 18%, #E3E5DF 18%, #E3E5DF 88%, transparent 88%); }
-.jm-why { font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.6;
+.jm-why { font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.6;
   color: var(--ink); margin: 0 0 8px; max-width: 36em; }
 .jm-skills { font-size: 14px; color: var(--muted); margin: 0 0 6px; }
 
@@ -68,19 +68,58 @@ CSS = """
 
 /* Streamlit widgets, tuned to the page */
 .stButton > button[kind="primary"] {
-  background: var(--pine); border: 1px solid var(--pine); border-radius: 3px;
+  background: var(--pine); border: 1px solid var(--pine); border-radius: 6px;
   font-weight: 700; font-size: 16px; padding: 0.55rem 1.4rem;
 }
 .stButton > button[kind="primary"]:hover { background: #244A40; border-color: #244A40; }
 .stButton > button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 textarea, [data-testid="stFileUploaderDropzone"] { border-radius: 3px !important; }
-textarea { font-family: 'Source Serif 4', Georgia, serif !important; font-size: 15px !important; }
+textarea { font-family: 'Source Serif 4', Georgia, serif !important; font-size: 16px !important; }
 [data-testid="stExpander"] details { border: none; border-left: 2px solid var(--rule); border-radius: 0; }
 [data-testid="stExpander"] summary { font-size: 14px; color: var(--muted); padding-left: 10px; }
 @media (max-width: 640px) {
   .jm-word { font-size: 34px; }
   .jm-row { grid-template-columns: 40px 1fr; gap: 0 12px; }
   .jm-rank { font-size: 34px; }
+}
+:root { --gold: #2F5D50; --silver: #3E5C8A; --bronze: #8A6A3E; --band: #E6ECE7; }
+.stApp [data-testid="stWidgetLabel"] p { font-size: 14px; color: var(--muted); }
+
+/* method tiles */
+.stApp [data-testid="stRadioGroup"] { gap: 10px; flex-wrap: wrap; }
+.stApp label[data-testid="stRadioOption"] {
+  border: 1px solid var(--rule); background: #FBFBF9; border-radius: 6px;
+  padding: 10px 14px; margin: 0; min-width: 170px; cursor: pointer;
+}
+.stApp label[data-testid="stRadioOption"]:hover { border-color: var(--muted); }
+.stApp label[data-testid="stRadioOption"][data-selected="true"] {
+  border: 2px solid var(--pine); background: #E3EEE9; padding: 9px 13px;
+}
+.stApp label[data-testid="stRadioOption"]:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.stApp label[data-testid="stRadioOption"] > div > div:first-child { display: none; }
+.stApp label[data-testid="stRadioOption"] p { font-size: 14px; line-height: 1.4; color: var(--muted); }
+.stApp label[data-testid="stRadioOption"] p strong { font-size: 16px; color: var(--ink); }
+.stApp label[data-testid="stRadioOption"][data-selected="true"] p strong { color: var(--pine); }
+
+/* podium */
+.jm-podium { display: flex; align-items: flex-end; gap: 14px; background: var(--band);
+  border-radius: 8px; padding: 22px 18px 0; margin: 8px 0 6px; }
+.jm-place { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.jm-card { background: #FFFFFF; border-radius: 6px 6px 0 0; padding: 14px 14px 12px;
+  border-top: 4px solid var(--c); }
+.jm-card .jm-title { margin-bottom: 4px; }
+.jm-card .jm-why { font-size: 14px; line-height: 1.5; margin: 6px 0 0; }
+.jm-step { background: var(--c); color: #FFFFFF; display: flex; align-items: center;
+  justify-content: center; font-stretch: 62%; font-weight: 800; font-size: 40px; }
+.jm-p1 { --c: var(--gold); order: 2; } .jm-p1 .jm-step { height: 112px; }
+.jm-p2 { --c: var(--silver); order: 1; } .jm-p2 .jm-step { height: 80px; }
+.jm-p3 { --c: var(--bronze); order: 3; } .jm-p3 .jm-step { height: 56px; }
+.jm-place-label { font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+.jm-score { font-weight: 700; font-size: 14px; color: var(--c); margin-top: 6px; }
+@media (max-width: 640px) {
+  .jm-podium { flex-direction: column; align-items: stretch; padding: 14px; gap: 10px; }
+  .jm-p1, .jm-p2, .jm-p3 { order: 0; }
+  .jm-step { height: 36px !important; font-size: 22px; border-radius: 0 0 6px 6px; }
 }
 </style>
 """
@@ -89,6 +128,11 @@ METHOD_LABELS = {
     "dense+llm": "AI review",
     "dense": "Meaning match",
     "bm25": "Keyword match",
+}
+METHOD_TILES = {
+    "dense+llm": "**AI review**  \nBest: an AI ranks the top 20",
+    "dense": "**Meaning match**  \nSimilar meaning, any wording",
+    "bm25": "**Keyword match**  \nShared words only",
 }
 METHOD_HELP = {
     "dense+llm": "Finds 20 jobs close in meaning to your resume, then an AI reads them and ranks "
@@ -146,6 +190,24 @@ def result_row(i: int, r: dict) -> str:
             f'<div class="jm-meta">{meta_html}</div>{fit}{why}{skills}</div></div>')
 
 
+def podium(rows: list[dict]) -> str:
+    places = []
+    for i, r in enumerate(rows[:3], start=1):
+        score = r.get("llm_score")
+        sc = f'<div class="jm-score">Fit {score:.0f} out of 10</div>' if score is not None else ""
+        why = (f'<div class="jm-why">{escape(r["reason"])}</div>'
+               if r.get("reason") and score is not None else "")
+        loc = escape(str(r.get("location") or ""))
+        lvl = escape(str(r.get("experience_level") or ""))
+        meta = ", ".join(m for m in (loc, lvl) if m)
+        places.append(
+            f'<div class="jm-place jm-p{i}"><div class="jm-card">'
+            f'<div class="jm-title">{escape(r["title"])}</div>'
+            f'<div class="jm-meta">{escape(r["company"] or "")}{" in " + meta if meta else ""}</div>'
+            f'{sc}{why}</div><div class="jm-step">{i}</div></div>')
+    return f'<div class="jm-podium">{"".join(places)}</div>'
+
+
 st.markdown(CSS, unsafe_allow_html=True)
 svc = load_service()
 llm_on = svc.llm_enabled
@@ -163,12 +225,9 @@ resume = st.text_area("Or paste it here", height=190,
                       placeholder="Education, skills, projects, internships, and the roles you want.")
 
 methods = ["dense+llm", "dense", "bm25"] if llm_on else ["dense", "bm25"]
-c1, c2 = st.columns([3, 2])
-with c1:
-    method = st.radio("How to match", methods, format_func=METHOD_LABELS.get, horizontal=True)
-with c2:
-    k = st.select_slider("Jobs to show", options=[3, 5, 7, 10], value=5)
+method = st.radio("How to match", methods, format_func=METHOD_TILES.get, horizontal=True)
 st.caption(METHOD_HELP[method])
+k = st.select_slider("Jobs to show", options=[3, 5, 7, 10], value=5)
 remote_only = st.checkbox("Remote jobs only")
 if not llm_on:
     st.caption("AI review is off on this copy because no Groq API key is set.")
@@ -193,7 +252,15 @@ if go:
     if not res.results:
         st.markdown('<div class="jm-empty">No jobs match with remote only switched on. '
                     'Switch it off to see jobs in any location.</div>', unsafe_allow_html=True)
-    for i, r in enumerate(res.results, start=1):
+    top, rest = res.results[:3], res.results[3:]
+    if top:
+        st.markdown(podium(top), unsafe_allow_html=True)
+        for i, r in enumerate(top, start=1):
+            with st.expander(f"Full posting for place {i}: {r['title']}"):
+                st.write(r["description"][:2500] or "This posting has no description in the dataset.")
+    if rest:
+        st.markdown('<div class="jm-h">Also worth a look</div>', unsafe_allow_html=True)
+    for i, r in enumerate(rest, start=4):
         st.markdown(result_row(i, r), unsafe_allow_html=True)
         with st.expander("Read the full posting"):
             st.write(r["description"][:2500] or "This posting has no description in the dataset.")
