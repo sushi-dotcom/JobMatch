@@ -1,0 +1,22 @@
+{
+  "updated_at": "2026-12-28 14:11 UTC",
+  "jobs": 251,
+  "companies": 13,
+  "boards_ok": 13,
+  "boards_total": 13,
+  "per_board": {
+    "ashby:sarvam": 50,
+    "ashby:plane": 37,
+    "ashby:atlys": 26,
+    "ashby:composio": 18,
+    "ashby:interview-kickstart": 12,
+    "ashby:smallest": 2,
+    "ashby:posthog": 6,
+    "lever:cred": 15,
+    "lever:meesho": 63,
+    "lever:zeta": 31,
+    "greenhouse:stripe": 721,
+    "greenhouse:databricks": 715,
+    "greenhouse:rubrik": 233
+  }
+}
