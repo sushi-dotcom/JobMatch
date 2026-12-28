@@ -12,6 +12,7 @@ from pathlib import Path
 import streamlit as st
 
 from jobmatch.service import MatchService
+from jobmatch.textfmt import format_description
 
 st.set_page_config(page_title="JobMatch: find jobs worth applying to", layout="wide")
 
@@ -390,14 +391,14 @@ if go:
                     unsafe_allow_html=True)
         for i, r in enumerate(top, start=1):
             with st.expander(f"Full posting for place {i}: {r['title']}"):
-                st.write(r["description"][:2500] or "This posting has no description in the dataset.")
+                st.markdown(format_description(r["description"]) or "This posting has no description in the dataset.")
     if rest:
         st.markdown('<div class="jm-h" style="margin-top:26px">Also worth a look</div>',
                     unsafe_allow_html=True)
     for i, r in enumerate(rest, start=4):
         st.markdown(result_row(i, r, res.profile), unsafe_allow_html=True)
         with st.expander("Read the full posting"):
-            st.write(r["description"][:2500] or "This posting has no description in the dataset.")
+            st.markdown(format_description(r["description"]) or "This posting has no description in the dataset.")
 
     if method == "dense+llm":
         calls = len(res.trace.get("tool_calls", []))
