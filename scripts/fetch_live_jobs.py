@@ -35,7 +35,10 @@ INDIA = re.compile(r"\b(india|bengaluru|bangalore|delhi|new delhi|gurugram|gurga
 NOT_INDIA_REMOTE = re.compile(r"\b(us|usa|united states|canada|uk|united kingdom|europe|emea|eu|"
                               r"latam|americas|pst|pt|et|est|cet|australia|germany|france)\b", re.I)
 SENIOR = re.compile(r"\b(senior|sr\.?|staff|principal|lead|head|director|vp|vice president|chief|"
-                    r"architect|manager,? (?:engineering|sales)|distinguished)\b", re.I)
+                    r"architect|distinguished|ii|iii|iv|v|2|3|4)\b", re.I)
+# "Manager" roles usually need years of experience; keep the ones open to early-career people.
+MANAGER = re.compile(r"\bmanager\b", re.I)
+EARLY_MANAGER = re.compile(r"\b(associate|assistant|product|program|project)\s+(product\s+)?manager\b", re.I)
 ENTRY = re.compile(r"\b(intern|internship|trainee|apprentice)\b", re.I)
 JUNIOR = re.compile(r"\b(junior|jr\.?|associate|graduate|new grad|entry|fresher|analyst i\b|sde ?1|"
                     r"engineer i\b)\b", re.I)
@@ -68,6 +71,8 @@ def level_from_title(title: str) -> str:
 
 def keep(title: str, location: str, remote: bool) -> bool:
     if SENIOR.search(title):
+        return False
+    if MANAGER.search(title) and not EARLY_MANAGER.search(title):
         return False
     if INDIA.search(location):
         return True

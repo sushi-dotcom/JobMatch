@@ -46,3 +46,13 @@ def test_keep_rules():
     assert F.keep("Backend Engineer", "Remote", True)
     assert not F.keep("Backend Engineer", "Remote - USA", True)
     assert not F.keep("Backend Engineer", "London", False)
+
+
+def test_student_focus_drops_mid_level_titles():
+    assert not F.keep("Data Scientist III", "Bangalore", False)
+    assert not F.keep("Software Engineer 2, Applied AI", "Remote - India", True)
+    assert not F.keep("Manager - Accounts", "Mumbai", False)
+    assert F.keep("Associate Product Manager", "Bengaluru", False)
+    assert F.keep("Product Manager", "Delhi HQ", False)
+    assert F.keep("Software Engineer", "India", False)
+    assert F.keep("Data Analyst Intern", "Bengaluru", False)
