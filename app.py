@@ -1,7 +1,7 @@
 """JobMatch web app: paste or upload a resume, get a ranked shortlist of jobs with reasons.
 
 Run locally:  streamlit run app.py
-Needs data/jobs.csv (see README). Set GROQ_API_KEY for the AI review;
+Serves data/live_jobs.csv when present, else the data/jobs.csv sample (see README). Set GROQ_API_KEY for the AI review;
 without it the app still works with meaning and keyword matching.
 """
 import re
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from jobmatch.service import MatchService
+from jobmatch.service import MatchService, live_meta
 from jobmatch.textfmt import format_description
 
 st.set_page_config(page_title="JobMatch: find jobs worth applying to", layout="wide")
@@ -165,6 +165,12 @@ textarea { font-family: 'Source Serif 4', Georgia, serif !important; font-size: 
   background: linear-gradient(transparent 18%, var(--mark) 18%, var(--mark) 88%, transparent 88%);
   padding: 0 6px; margin: 0 0 4px -6px; }
 .jm-skills { font-size: 14px; color: var(--muted); margin: 0 0 6px; }
+.jm-apply-row { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; }
+.jm-apply { background: var(--pine); color: #FFFFFF !important; text-decoration: none !important;
+  font-weight: 700; font-size: 14px; border-radius: 8px; padding: 6px 14px; }
+.jm-apply:hover { background: var(--pine-dark); }
+.jm-apply:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.jm-posted { font-size: 14px; color: var(--muted); }
 .jm-empty { background: var(--card); border-radius: 10px; padding: 18px; margin-top: 12px; }
 
 [data-testid="stExpander"] details { border: none; border-left: 2px solid var(--rule); border-radius: 0; }
@@ -204,7 +210,7 @@ METHOD_HELP = {
 RANKED_BY = {"dense+llm": "AI review", "dense": "meaning match", "bm25": "keyword match"}
 
 
-@st.cache_resource(show_spinner="Loading 800 job postings. The first visit takes about a minute.")
+@st.cache_resource(show_spinner="Loading job postings. The first visit takes about a minute.")
 def load_service():
     return MatchService.from_env()
 
@@ -264,6 +270,16 @@ def meta_line(r: dict) -> str:
                    for m in (r.get("company") or "", loc, remote, r.get("experience_level")) if m)
 
 
+def apply_link(r: dict) -> str:
+    url = str(r.get("apply_url") or "")
+    if not url.startswith("http"):
+        return ""
+    posted = str(r.get("posted_at") or "")
+    when = f'<span class="jm-posted">Posted {escape(posted)}</span>' if posted else ""
+    return (f'<div class="jm-apply-row"><a class="jm-apply" href="{escape(url)}" target="_blank" '
+            f'rel="noopener">Apply</a>{when}</div>')
+
+
 def podium(rows: list[dict], profile: dict | None) -> str:
     places = []
     for i, r in enumerate(rows[:3], start=1):
@@ -275,7 +291,7 @@ def podium(rows: list[dict], profile: dict | None) -> str:
             f'<div class="jm-place jm-p{i}"><div class="jm-card">'
             f'<div class="jm-title">{escape(r["title"])}</div>'
             f'<div class="jm-meta">{meta_line(r)}</div>{sc}{why}'
-            f'{chips(matching_skills(profile, r, 4))}</div>'
+            f'{chips(matching_skills(profile, r, 4))}{apply_link(r)}</div>'
             f'<div class="jm-step">{i}</div></div>')
     return f'<div class="jm-podium">{"".join(places)}</div>'
 
@@ -289,24 +305,36 @@ def result_row(i: int, r: dict, profile: dict | None) -> str:
         f'<div class="jm-skills">Skills asked for: {escape(r["skills"][:180])}</div>' if r.get("skills") else "")
     return (f'<div class="jm-row"><div class="jm-rank">{i}</div><div>'
             f'<div class="jm-title">{escape(r["title"])}</div>'
-            f'<div class="jm-meta">{meta_line(r)}</div>{fit}{why}{extra}</div></div>')
+            f'<div class="jm-meta">{meta_line(r)}</div>{fit}{why}{extra}{apply_link(r)}</div></div>')
 
 
 # ---------------------------------------------------------------- page
 st.markdown(CSS, unsafe_allow_html=True)
 svc = load_service()
 llm_on = svc.llm_enabled
+meta = live_meta()
+if meta:
+    facts = (f'<span class="jm-fact">{svc.n_jobs} open roles at {meta["companies"]} companies</span>'
+             f'<span class="jm-fact">Updated {escape(meta["updated_at"][:10])}</span>'
+             '<span class="jm-fact">Tested on 119 labelled pairs</span>')
+    source_note = (f'Jobs come from the public job boards of {meta["companies"]} companies, refreshed '
+                   f'daily (last update {escape(meta["updated_at"])}), filtered to India or remote and '
+                   'non-senior roles. The evaluation numbers come from a fixed 2023–24 LinkedIn sample.')
+else:
+    facts = (f'<span class="jm-fact">{svc.n_jobs} LinkedIn postings</span>'
+             '<span class="jm-fact">3 ways to match</span>'
+             '<span class="jm-fact">Tested on 119 labelled pairs</span>')
+    source_note = ('Job postings are a 2023–24 LinkedIn sample, so they are for demonstration, '
+                   'not live openings.')
 
 st.markdown(f"""
 <div class="jm-hero"><div class="jm-hero-grid">
   <div>
     <div class="jm-brand">JobMatch</div>
     <div class="jm-headline">Find the jobs worth applying to.</div>
-    <div class="jm-lede">Paste your resume. An AI reads real job postings, picks the ones that fit
+    <div class="jm-lede">Paste your resume. An AI reads open job postings, picks the ones that fit
       your role, level and skills, and tells you why each one made the list.</div>
-    <div class="jm-facts"><span class="jm-fact">{svc.n_jobs} LinkedIn postings</span>
-      <span class="jm-fact">3 ways to match</span>
-      <span class="jm-fact">Tested on 119 labelled pairs</span></div>
+    <div class="jm-facts">{facts}</div>
   </div>
   <div aria-hidden="true">
     <div class="jm-preview">
@@ -419,6 +447,5 @@ with st.expander("How it works"):
         "the top 5 on average, against 1.8 for keyword matching.")
 
 st.markdown(f'<div class="jm-foot">Built by Kshitij Verma. '
-            f'<a href="{REPO}">Code, tests and evaluation on GitHub</a>. '
-            'Job postings are a 2023–24 LinkedIn sample, so they are for demonstration, '
-            'not live openings.</div>', unsafe_allow_html=True)
+            f'<a href="{REPO}">Code, tests and evaluation on GitHub</a>. {source_note}</div>',
+            unsafe_allow_html=True)

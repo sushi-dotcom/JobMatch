@@ -4,6 +4,12 @@ I was applying to 15+ roles a month and keyword job search kept showing me senio
 
 **Live demo:** [jobmatch-iitg.streamlit.app](https://jobmatch-iitg.streamlit.app) (free hosting sleeps when idle; the first load takes about a minute)
 
+## Live jobs, refreshed daily
+
+The app serves **current openings**, not a frozen dataset. `scripts/fetch_live_jobs.py` pulls open roles from the public job-board APIs that startups use (Ashby, Lever, Greenhouse; no API keys), keeps roles in India or remote that are not senior, dedupes them, and writes `data/live_jobs.csv` with an apply link and posting date for each. A GitHub Action (`.github/workflows/refresh-jobs.yml`) runs it every morning and commits the result, and Streamlit Community Cloud redeploys on the push. Boards are listed in `data/live_sources.csv`; one that fails is skipped and reported, never fatal.
+
+The 800-posting 2023–24 sample in `data/jobs.csv` is kept unchanged so the evaluation below stays reproducible.
+
 ## How it works
 
 ```
@@ -61,7 +67,7 @@ The LLM re-ranker nearly doubles precision@5 over keyword search (0.667 vs 0.367
 ## Limitations
 
 - Small, hand-labelled evaluation set (labels by one person), so numbers are indicative, not definitive.
-- Job postings are a static sample, not live listings.
+- Live jobs cover the companies in `data/live_sources.csv`, not the whole market; the evaluation uses the older fixed sample.
 - The embedding model is used off the shelf, not fine-tuned on job data.
 
 ## Next steps

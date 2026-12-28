@@ -17,9 +17,35 @@ from .retrieval import sentence_transformer_embedder
 ROOT = Path(__file__).resolve().parent.parent
 
 
+LIVE_JOBS = ROOT / "data/live_jobs.csv"     # refreshed daily by scripts/fetch_live_jobs.py
+SAMPLE_JOBS = ROOT / "data/jobs.csv"        # fixed 2023-24 sample used for the evaluation
+
+
+def jobs_path() -> Path:
+    """JOBS_PATH if set, else the live jobs when present, else the evaluation sample."""
+    if os.getenv("JOBS_PATH"):
+        return Path(os.environ["JOBS_PATH"])
+    return LIVE_JOBS if LIVE_JOBS.exists() else SAMPLE_JOBS
+
+
+def live_meta() -> dict | None:
+    """Refresh details written by the fetcher, when the app is serving live jobs."""
+    meta = ROOT / "data/live_meta.json"
+    if jobs_path() != LIVE_JOBS or not meta.exists():
+        return None
+    import json
+    try:
+        return json.loads(meta.read_text())
+    except ValueError:
+        return None
+
+
 def load_jobs(path: str | Path | None = None) -> pd.DataFrame:
-    path = Path(path or os.getenv("JOBS_PATH", ROOT / "data/jobs.csv"))
+    path = Path(path or jobs_path())
     jobs = pd.read_csv(path, dtype={"job_id": str}).fillna("")
+    for col in ("apply_url", "posted_at"):
+        if col not in jobs:
+            jobs[col] = ""
     jobs["remote"] = jobs["remote"].astype(str).str.lower().isin({"true", "1"})
     return jobs
 
