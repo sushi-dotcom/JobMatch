@@ -43,7 +43,7 @@ def live_meta() -> dict | None:
 def load_jobs(path: str | Path | None = None) -> pd.DataFrame:
     path = Path(path or jobs_path())
     jobs = pd.read_csv(path, dtype={"job_id": str}).fillna("")
-    for col in ("apply_url", "posted_at"):
+    for col in ("apply_url", "posted_at", "min_years"):
         if col not in jobs:
             jobs[col] = ""
     jobs["remote"] = jobs["remote"].astype(str).str.lower().isin({"true", "1"})

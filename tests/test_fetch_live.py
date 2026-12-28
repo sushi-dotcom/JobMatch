@@ -56,3 +56,14 @@ def test_student_focus_drops_mid_level_titles():
     assert F.keep("Product Manager", "Delhi HQ", False)
     assert F.keep("Software Engineer", "India", False)
     assert F.keep("Data Analyst Intern", "Bengaluru", False)
+
+
+def test_jobs_asking_three_plus_years_are_dropped():
+    rows = F.parse_ashby({"jobs": [
+        {"id": "x1", "title": "Data Insights Specialist", "location": "Bangalore", "isListed": True,
+         "descriptionPlain": "Minimum requirements\n- 3-8+ years experience in Data Analysis"},
+        {"id": "x2", "title": "Growth Analyst", "location": "Bangalore", "isListed": True,
+         "descriptionPlain": "- 0-1 years of experience in analytics"}]}, "Acme")
+    df = F.build(rows)
+    assert list(df.title) == ["Growth Analyst"]
+    assert df.iloc[0].experience_level == "Entry level" and str(df.iloc[0].min_years) == "0"

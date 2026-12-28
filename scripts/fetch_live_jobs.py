@@ -23,6 +23,10 @@ import pandas as pd
 import requests
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from jobmatch.experience import min_years  # noqa: E402  (light module: no heavy imports)
+
+MAX_MIN_YEARS = 2  # the app is for students and new grads: drop jobs that ask for 3+ years
 SOURCES = ROOT / "data/live_sources.csv"
 OUT = ROOT / "data/live_jobs.csv"
 META = ROOT / "data/live_meta.json"
@@ -44,7 +48,7 @@ JUNIOR = re.compile(r"\b(junior|jr\.?|associate|graduate|new grad|entry|fresher|
                     r"engineer i\b)\b", re.I)
 
 COLUMNS = ["job_id", "title", "company", "location", "remote", "experience_level", "skills",
-           "description", "apply_url", "posted_at", "source"]
+           "description", "apply_url", "posted_at", "source", "min_years"]
 
 
 # ---------------------------------------------------------------- text helpers
@@ -155,8 +159,12 @@ def build(rows: list[dict]) -> pd.DataFrame:
         title = (r.get("title") or "").strip()
         if not title or not keep(title, r.get("location", ""), bool(r.get("remote"))):
             continue
-        r = dict(r, title=title, experience_level=level_from_title(title), skills="",
-                 source=r["job_id"].split("-")[0])
+        years = min_years(r.get("description", ""))
+        if years is not None and years > MAX_MIN_YEARS:
+            continue
+        level = level_from_title(title) or ("Entry level" if years is not None and years <= 1 else "")
+        r = dict(r, title=title, experience_level=level, skills="",
+                 source=r["job_id"].split("-")[0], min_years="" if years is None else years)
         kept.append(r)
     df = pd.DataFrame(kept, columns=COLUMNS)
     if df.empty:
@@ -183,7 +191,7 @@ def main() -> int:
     df = build(rows)
     ok = sum(isinstance(v, int) for v in report.values())
     print(f"{ok}/{len(sources)} boards fetched, {len(rows)} postings, {len(df)} kept "
-          "(India or remote, not senior)")
+          "(India or remote, early-career, asks for at most 2 years)")
     for k, v in report.items():
         print(f"  {k}: {v}")
     if len(df) < 50:

@@ -51,6 +51,7 @@ TOOLS = [
 SYSTEM = """You are a careful job-matching assistant. You get a candidate profile and a list of
 candidate jobs. Rank the jobs by how well they fit the candidate: skills overlap, realistic
 seniority (do not rank senior roles high for students), role type, and location or remote fit.
+If a job states a minimum years of experience above what the candidate has, rank it low.
 Use the tools when a short card is not enough to judge. When you are done, reply with only JSON:
 {"ranking": [{"job_id": "...", "score": 0-10, "reason": "one short sentence"}]}
 Include every candidate job_id exactly once, best first."""
@@ -62,7 +63,9 @@ def job_card(row) -> dict:
     return {"job_id": row["job_id"], "title": row["title"], "company": row["company"],
             "location": row["location"], "remote": bool(row["remote"]),
             "level": row["experience_level"], "skills": row["skills"][:200],
-            "snippet": row["description"][:300]}
+            "snippet": row["description"][:300],
+            **({"min_years_experience": int(float(row["min_years"]))}
+               if str(row.get("min_years", "")).strip() not in ("", "nan") else {})}
 
 
 def run_tool(name: str, args: dict, jobs: pd.DataFrame, allowed: set[str],

@@ -270,11 +270,20 @@ def chips(skills: list[str]) -> str:
         f'<span class="jm-chip">{escape(s)}</span>' for s in skills) + "</div>"
 
 
+def years_label(r: dict) -> str:
+    raw = str(r.get("min_years", "")).strip()
+    if raw in ("", "nan"):
+        return ""
+    n = int(float(raw))
+    return "Open to freshers" if n == 0 else f"Needs {n}+ year{'s' if n > 1 else ''}"
+
+
 def meta_line(r: dict) -> str:
     loc = str(r.get("location") or "")
     remote = "Remote" if r.get("remote") and "remote" not in loc.lower() else ""
     return "".join(f"<span>{escape(str(m))}</span>"
-                   for m in (r.get("company") or "", loc, remote, r.get("experience_level")) if m)
+                   for m in (r.get("company") or "", loc, remote, r.get("experience_level"),
+                             years_label(r)) if m)
 
 
 def apply_link(r: dict) -> str:
