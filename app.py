@@ -11,7 +11,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from jobmatch.service import MatchService, live_meta
+from jobmatch.service import MatchService, jobs_path, live_meta
 from jobmatch.textfmt import format_description
 
 st.set_page_config(page_title="JobMatch: find jobs worth applying to", layout="wide")
@@ -210,9 +210,16 @@ METHOD_HELP = {
 RANKED_BY = {"dense+llm": "AI review", "dense": "meaning match", "bm25": "keyword match"}
 
 
-@st.cache_resource(show_spinner="Loading job postings. The first visit takes about a minute.")
-def load_service():
+@st.cache_resource(show_spinner="Loading job postings. The first visit takes about a minute.",
+                   max_entries=1)
+def load_service(data_version: str):
+    """Built once per version of the job file, so the daily refresh shows up without a restart."""
     return MatchService.from_env()
+
+
+def data_version() -> str:
+    p = jobs_path()
+    return f"{p}:{p.stat().st_mtime_ns}" if p.exists() else str(p)
 
 
 def read_upload(file) -> str:
@@ -310,7 +317,7 @@ def result_row(i: int, r: dict, profile: dict | None) -> str:
 
 # ---------------------------------------------------------------- page
 st.markdown(CSS, unsafe_allow_html=True)
-svc = load_service()
+svc = load_service(data_version())
 llm_on = svc.llm_enabled
 meta = live_meta()
 if meta:
