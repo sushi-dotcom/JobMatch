@@ -46,6 +46,8 @@ def format_description(text: str, limit: int = 4000) -> str:
     if intro:
         lines = [ln.strip() for ln in intro.split("\n") if ln.strip()]
         if len(lines) > 2:
+            while lines and len(lines[0]) > 160:  # a long opening is prose, not a list item
+                out += [_md(p) + "\n" for p in _paragraphs(lines.pop(0))]
             out += [f"- {_md(ln)}" for ln in lines]
         else:
             out += [_md(p) + "\n" for p in _paragraphs(" ".join(lines))]
