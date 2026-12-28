@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-28 14:20 UTC",
-  "jobs": 80,
-  "companies": 12,
-  "boards_ok": 13,
-  "boards_total": 13,
+  "updated_at": "2026-12-28 14:21 UTC",
+  "jobs": 121,
+  "companies": 17,
+  "boards_ok": 21,
+  "boards_total": 22,
   "per_board": {
     "ashby:sarvam": 50,
     "ashby:plane": 37,
@@ -17,6 +17,15 @@
     "lever:zeta": 31,
     "greenhouse:stripe": 721,
     "greenhouse:databricks": 715,
-    "greenhouse:rubrik": 233
+    "greenhouse:rubrik": 233,
+    "lever:fampay": 9,
+    "lever:epifi": 0,
+    "lever:stable-money1": 16,
+    "lever:Sprinto": 30,
+    "lever:mindtickle": 16,
+    "greenhouse:karya": 35,
+    "greenhouse:interviewkickstart": "failed: HTTPError",
+    "greenhouse:mdbgeneralreferrals": 2,
+    "greenhouse:platformscience": 17
   }
 }
