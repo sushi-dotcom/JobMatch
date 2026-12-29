@@ -55,6 +55,19 @@ The LLM re-ranker nearly doubles precision@5 over keyword search (0.667 vs 0.367
 - In the run, the provider rejected a tool call for 2 of the 6 resumes; the re-ranker finished those without tools instead of falling back, so all 6 got LLM rankings (`artifacts/traces.json`).
 - The set is small and labelled by one person, so read these as indicative, not definitive.
 
+## Feedback from real users
+
+Each result has a thumbs up or down ("Good match for you?"), and a short form under the results
+asks how useful the shortlist was (1 to 5), whether the tester would apply, and what was wrong.
+Votes, answers, the method used and the job titles shown are saved; the resume text is not.
+
+Events go to a Google Sheet through a small Apps Script web app
+([docs/feedback_apps_script.gs](docs/feedback_apps_script.gs)): one tab each for searches, votes
+and form answers. Set its URL as `FEEDBACK_URL` in the Streamlit secrets. Without it, events are
+written to `feedback/feedback.jsonl` only. `python scripts/feedback_report.py Votes.csv
+Overall.csv` turns the downloaded tabs into a thumbs-up rate for the top 3 and top 5 per method,
+a precision measured by real users rather than by my own labels.
+
 ## Design decisions
 
 - **Retrieve then re-rank.** Scoring every job with an LLM is slow and costly. Embeddings narrow ~800 jobs to 20 in milliseconds, and the LLM only judges those 20.

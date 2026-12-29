@@ -6,12 +6,14 @@ without it the app still works with meaning and keyword matching.
 """
 import re
 import time
+import uuid
 from html import escape
 from pathlib import Path
 
 import streamlit as st
 
 from jobmatch.service import MatchService, jobs_path, live_meta
+from jobmatch.feedback import feedback_url, send as send_feedback
 from jobmatch.jdsections import skills_in
 from jobmatch.textfmt import format_description
 
@@ -149,6 +151,7 @@ textarea { font-family: 'Source Serif 4', Georgia, serif !important; font-size: 
 .jm-why { font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.55;
   color: var(--ink); margin: 6px 0 8px; max-width: 40em; }
 .jm-card .jm-why { font-size: 14px; }
+.jm-vote { font-size: 13px; color: #5B6270; margin: 8px 0 0; }
 .jm-missing { font-size: 13px; color: #8A6A3E; margin: 2px 0 6px; }
 .jm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
 .jm-chip { background: var(--pine-tint); color: var(--pine); border-radius: 999px;
@@ -336,11 +339,60 @@ def result_row(i: int, r: dict, profile: dict | None) -> str:
             f'{apply_link(r)}</div></div>')
 
 
+def tester_id() -> str:
+    """A random id per browser session, so one tester's votes can be grouped. Not personal."""
+    if "tester" not in st.session_state:
+        st.session_state["tester"] = uuid.uuid4().hex[:8]
+    return st.session_state["tester"]
+
+
+def _on_vote(key: str, run_id: str, method: str, rank: int, r: dict):
+    value = st.session_state.get(key)
+    send_feedback({"type": "vote", "run_id": run_id, "tester": tester_id(), "method": method,
+                   "rank": rank, "job_id": r.get("job_id"), "title": r.get("title"),
+                   "company": r.get("company"), "ai_score": r.get("llm_score"),
+                   "vote": "cleared" if value is None else ("up" if value == 1 else "down")})
+
+
+def vote_widget(run_id: str, method: str, rank: int, r: dict):
+    key = f"vote-{run_id}-{rank}"
+    st.markdown('<div class="jm-vote">Good match for you?</div>', unsafe_allow_html=True)
+    st.feedback("thumbs", key=key, on_change=_on_vote, args=(key, run_id, method, rank, r))
+
+
+def overall_form(run_id: str, method: str):
+    st.markdown('<div class="jm-h" style="margin-top:30px">Help improve JobMatch</div>',
+                unsafe_allow_html=True)
+    if st.session_state.get(f"sent-{run_id}"):
+        st.success("Thank you. Your feedback was saved.")
+        return
+    with st.form(f"overall-{run_id}", border=True):
+        useful = st.select_slider("How useful was this shortlist?", options=[1, 2, 3, 4, 5],
+                                  value=3, format_func=lambda v: {1: "1 Not useful", 3: "3 Okay",
+                                                                  5: "5 Very useful"}.get(v, str(v)))
+        apply = st.radio("Would you apply to any of these jobs?", ["Yes", "Maybe", "No"],
+                         index=None, horizontal=True)
+        comment = st.text_area("What was wrong, missing or surprising?", height=90,
+                               placeholder="For example: jobs too senior, wrong city, "
+                                           "missed my ML projects, too slow.")
+        name = st.text_input("Your name (optional)")
+        st.caption("We save your answers, votes and the jobs shown. Your resume is not saved.")
+        if st.form_submit_button("Send feedback", type="primary"):
+            ok = send_feedback({"type": "overall", "run_id": run_id, "tester": tester_id(),
+                                "method": method, "usefulness": useful, "would_apply": apply or "",
+                                "comment": comment.strip(), "name": name.strip()})
+            st.session_state[f"sent-{run_id}"] = True
+            if not ok:
+                st.warning("Saved on this server, but it could not reach the feedback sheet.")
+            st.rerun()
+
+
 # ---------------------------------------------------------------- page
 st.markdown(CSS, unsafe_allow_html=True)
 svc = load_service(data_version())
 llm_on = svc.llm_enabled
 meta = live_meta()
+DATA_LABEL = f"live {meta['updated_at'][:10]}" if meta else "sample"
 if meta:
     facts = (f'<span class="jm-fact">{svc.n_jobs} open roles at {meta["companies"]} companies</span>'
              f'<span class="jm-fact">Updated {escape(meta["updated_at"][:10])}</span>'
@@ -430,8 +482,20 @@ if go:
         status.update(label="AI is reviewing the 20 closest jobs" if method == "dense+llm"
                       else "Ranking jobs")
         res = svc.match(resume, method=method, k=k, remote_only=remote_only)
-        status.update(label=f"Done in {time.monotonic() - t0:.0f} seconds", state="complete")
+        secs = time.monotonic() - t0
+        status.update(label=f"Done in {secs:.0f} seconds", state="complete")
+    run_id = uuid.uuid4().hex[:10]
+    st.session_state["run"] = {"id": run_id, "res": res, "method": method}
+    p = res.profile or {}
+    send_feedback({"type": "run", "run_id": run_id, "tester": tester_id(), "method": method,
+                   "jobs_shown": len(res.results), "seconds": round(secs, 1),
+                   "remote_only": remote_only, "target_roles": p.get("target_roles", []),
+                   "level": p.get("experience_level", ""),
+                   "ai_fallback": bool(res.trace.get("fallback")), "data": DATA_LABEL})
 
+run = st.session_state.get("run")
+if run:
+    res, method, run_id = run["res"], run["method"], run["id"]
     if res.profile:
         st.markdown('<div class="jm-h" style="margin-top:22px">How your resume was read</div>'
                     f'<div class="jm-read-box">{profile_sentence(res.profile)}</div>',
@@ -445,6 +509,9 @@ if go:
         st.markdown(f'<div class="jm-results"><div class="jm-h">Your top 3, ranked by '
                     f'{RANKED_BY[method]}</div>{podium(top, res.profile)}</div>',
                     unsafe_allow_html=True)
+        for col, (i, r) in zip(st.columns(3), enumerate(top, start=1)):
+            with col:
+                vote_widget(run_id, method, i, r)
         for i, r in enumerate(top, start=1):
             with st.expander(f"Full posting for place {i}: {r['title']}"):
                 st.markdown(format_description(r["description"]) or "This posting has no description in the dataset.")
@@ -453,6 +520,7 @@ if go:
                     unsafe_allow_html=True)
     for i, r in enumerate(rest, start=4):
         st.markdown(result_row(i, r, res.profile), unsafe_allow_html=True)
+        vote_widget(run_id, method, i, r)
         with st.expander("Read the full posting"):
             st.markdown(format_description(r["description"]) or "This posting has no description in the dataset.")
 
@@ -463,6 +531,9 @@ if go:
         if res.trace.get("fallback"):
             note = "The AI review failed this time, so these are in meaning-match order."
         st.caption(note)
+
+    if res.results:
+        overall_form(run_id, method)
 
 with st.expander("How it works"):
     st.markdown(

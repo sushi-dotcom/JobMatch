@@ -6,3 +6,4 @@ artifacts/*.faiss
 artifacts/job_ids.json
 postings.csv
 .pytest_cache/
+feedback/
