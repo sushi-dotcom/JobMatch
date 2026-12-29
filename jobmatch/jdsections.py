@@ -105,8 +105,8 @@ def skills_in(text: str) -> list[str]:
     return [t for t, rx in _TECH_RES if rx.search(text or "")]
 
 
-def extract(text: str, role_chars: int = 200, must_chars: int = 380,
-            nice_chars: int = 120) -> dict:
+def extract(text: str, role_chars: int = 150, must_chars: int = 320,
+            nice_chars: int = 100) -> dict:
     """The reviewer's view of one job description."""
     s = split_sections(text)
     role, must, nice = s["role"], s["must_have"], s["nice_to_have"]

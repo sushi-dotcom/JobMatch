@@ -204,7 +204,7 @@ METHOD_TILES = {
     "bm25": "**Keyword match**  \nInstant: shared words only",
 }
 METHOD_HELP = {
-    "dense+llm": "Finds the 20 jobs closest in meaning to your resume, then an AI reads each job's "
+    "dense+llm": "Finds the 15 jobs closest in meaning to your resume, then an AI reads each job's "
                  "requirements, experience and skills and rates your fit out of 10, with a reason "
                  "and any gaps. "
                  "Takes up to a minute.",
@@ -479,7 +479,7 @@ if go:
     with st.status("Reading your resume", expanded=False) as status:
         if llm_on:
             svc.profile(resume)  # cached, so match() below reuses it
-        status.update(label="AI is reviewing the 20 closest jobs" if method == "dense+llm"
+        status.update(label="AI is reviewing the 15 closest jobs" if method == "dense+llm"
                       else "Ranking jobs")
         res = svc.match(resume, method=method, k=k, remote_only=remote_only)
         secs = time.monotonic() - t0
@@ -546,10 +546,10 @@ with st.expander("How it works"):
     st.markdown(
         "1. An AI turns your resume into a short profile: target roles, skills, level and location.\n"
         "2. Every job and your profile are turned into vectors that capture meaning "
-        "(MiniLM embeddings, searched with FAISS), and the 20 closest jobs are kept.\n"
-        "3. For each of those 20, only the parts that matter are kept: what the role is, the "
+        "(MiniLM embeddings, searched with FAISS), and the 15 closest jobs are kept (20 in the evaluation).\n"
+        "3. For each of those 15, only the parts that matter are kept: what the role is, the "
         "must-have requirements and experience, the tech skills and the good-to-haves. Company "
-        "pitch and perks are left out. An LLM (gpt-oss-120b on Groq) rates your fit with each "
+        "pitch and perks are left out. An LLM (gpt-oss-120b on Groq, or gpt-oss-20b when it is busy) rates your fit with each "
         "out of 10, mostly on the must-haves, and names any gaps.\n\n"
         "Tested on 119 hand-labelled resume and job pairs, AI review put 3.3 relevant jobs in "
         "the top 5 on average, against 1.8 for keyword matching.")

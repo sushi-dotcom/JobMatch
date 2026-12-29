@@ -37,7 +37,8 @@ class OpenAICompatibleClient:
     def __init__(self, model: str | None = None, base_url: str | None = None,
                  api_key: str | None = None, max_retries: int = 4,
                  timeout: float | None = None, max_backoff: float = 30,
-                 fallback_models: list[str] | None = None):
+                 fallback_models: list[str] | None = None,
+                 reasoning_effort: str | None = None, max_tokens: int | None = None):
         from openai import OpenAI
 
         self.model = model or os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
@@ -45,9 +46,14 @@ class OpenAICompatibleClient:
         # own limits on Groq, so a busy 120b can hand over to the smaller 20b instead of failing.
         if fallback_models is None:
             fallback_models = [m.strip() for m in
-                               os.getenv("LLM_FALLBACK_MODELS", "openai/gpt-oss-20b").split(",")]
+                               os.getenv("LLM_FALLBACK_MODELS",
+                                         "openai/gpt-oss-20b,qwen/qwen3.8-27b").split(",")]
         self.models = [self.model] + [m for m in fallback_models if m and m != self.model]
         self.last_model = self.model
+        # Groq's free tier counts input + output tokens per minute (8K for gpt-oss), so the
+        # web app asks gpt-oss for short reasoning and caps the reply length.
+        self.reasoning_effort = reasoning_effort
+        self.max_tokens = max_tokens
         self.client = OpenAI(
             base_url=base_url or os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
             api_key=api_key or os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY"),
@@ -69,8 +75,13 @@ class OpenAICompatibleClient:
             err = None
             for i, model in enumerate(self.models):
                 try:
-                    msg = self.client.chat.completions.create(**{**kwargs, "model": model}) \
-                        .choices[0].message
+                    extra = {}
+                    if self.max_tokens:
+                        extra["max_completion_tokens"] = self.max_tokens
+                    if self.reasoning_effort and model.startswith("openai/gpt-oss"):
+                        extra["reasoning_effort"] = self.reasoning_effort
+                    msg = self.client.chat.completions.create(
+                        **{**kwargs, "model": model, **extra}).choices[0].message
                     self.last_model = model
                     calls = [ToolCall(c.id, c.function.name, c.function.arguments or "{}")
                              for c in (msg.tool_calls or [])]
@@ -78,8 +89,7 @@ class OpenAICompatibleClient:
                 except Exception as e:  # rate limit, timeout, 5xx
                     err = e
                     status = getattr(e, "status_code", None)
-                    if status == 429 or (i > 0 and status in (400, 404) and
-                                         "model" in str(e).lower() and "decommission" in str(e).lower()):
+                    if status == 429 or (i > 0 and status in (400, 404) and "model" in str(e).lower()):
                         continue  # this model is busy (or a fallback is retired): try the next
                     break
             status = getattr(err, "status_code", None)
