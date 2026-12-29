@@ -58,10 +58,11 @@ class Matcher:
         cand = [jid for jid, _ in hits]
         ranking, trace = rerank(self.client, profile or {"summary": query}, cand, self.jobs,
                                 **self.rerank_options)
-        if trace["fallback"]:
+        if trace["fallback"] and self.rerank_options.get("use_tools", True):
             # One retry without tools: a simpler request that fails far less often.
             first_error = trace.get("error")
-            opts = {k: v for k, v in self.rerank_options.items() if k != "max_rounds"}
+            opts = {k: v for k, v in self.rerank_options.items()
+                    if k not in ("max_rounds", "use_tools")}
             ranking, trace = rerank(self.client, profile or {"summary": query}, cand, self.jobs,
                                     use_tools=False, **opts)
             trace["retried_without_tools"] = True

@@ -227,3 +227,17 @@ def test_time_budget_stops_tool_rounds(jobs):
         "python llm", method="dense+llm", k=3, n_candidates=6)
     assert res.trace.get("time_budget_hit") or len(res.trace["tool_calls"]) <= 1
     assert res.results[0]["job_id"] == "2"
+
+
+class GarbageJsonLLM(FakeLLM):
+    def chat(self, messages, tools=None, json_mode=False, temperature=0.0):
+        if json_mode and any("ranking" in str(m.get("content")) for m in messages):
+            return Reply("not json at all")
+        return super().chat(messages, tools, json_mode, temperature)
+
+
+def test_web_app_settings_fall_back_cleanly_when_ai_fails(jobs):
+    from jobmatch.service import INTERACTIVE_RERANK
+    res = Matcher(jobs, fake_embed, GarbageJsonLLM(), rerank_options=INTERACTIVE_RERANK).match(
+        "python llm", method="dense+llm", k=3, n_candidates=6)
+    assert res.trace["fallback"] is True and len(res.results) == 3
