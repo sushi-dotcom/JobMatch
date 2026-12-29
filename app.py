@@ -505,9 +505,11 @@ if run:
         st.markdown('<div class="jm-empty">No jobs match with remote only switched on. '
                     'Switch it off to see jobs in any location.</div>', unsafe_allow_html=True)
     top, rest = res.results[:3], res.results[3:]
+    ranked_by = ("meaning match, because the AI review failed this time"
+                 if method == "dense+llm" and res.trace.get("fallback") else RANKED_BY[method])
     if top:
         st.markdown(f'<div class="jm-results"><div class="jm-h">Your top 3, ranked by '
-                    f'{RANKED_BY[method]}</div>{podium(top, res.profile)}</div>',
+                    f'{ranked_by}</div>{podium(top, res.profile)}</div>',
                     unsafe_allow_html=True)
         for col, (i, r) in zip(st.columns(3), enumerate(top, start=1)):
             with col:
