@@ -1,6 +1,7 @@
 """Shared setup for the web app and the API: load jobs, build indexes, cache LLM profiles."""
 from __future__ import annotations
 
+import copy
 import hashlib
 import os
 import threading
@@ -103,6 +104,8 @@ class MatchService:
     def __init__(self, matcher: Matcher):
         self.matcher = matcher
         self.cache = ProfileCache()
+        self._results: dict = {}  # finished searches, so a repeat costs no LLM calls
+        self._lock = threading.Lock()
 
     @classmethod
     def from_env(cls) -> "MatchService":
@@ -126,12 +129,21 @@ class MatchService:
               remote_only: bool = False) -> MatchResult:
         if method == "dense+llm" and not self.llm_enabled:
             raise RuntimeError("LLM re-ranking needs GROQ_API_KEY; use 'dense' or 'bm25'.")
+        key = (ProfileCache.key(resume_text), method, k, remote_only)
+        cached = self._results.get(key)
+        if cached is not None:  # same resume again: no new LLM calls, nothing to rate-limit
+            return copy.deepcopy(cached)
         profile = self.profile(resume_text)
         # Over-fetch when filtering so k results usually survive the filter.
         res = self.matcher.match(resume_text, method=method, k=k * 4 if remote_only else k,
                                  profile=profile)
         rows = [r for r in res.results if r["remote"]] if remote_only else res.results
         res.results = [_jsonable(r) for r in rows[:k]]
+        if method != "dense+llm" or not res.trace.get("fallback"):
+            with self._lock:
+                self._results[key] = copy.deepcopy(res)
+                while len(self._results) > 128:
+                    self._results.pop(next(iter(self._results)))
         return res
 
 

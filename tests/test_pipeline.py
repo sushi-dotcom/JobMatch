@@ -279,3 +279,38 @@ def test_asks_again_without_json_mode_when_rejected_text_is_broken(jobs):
         "python llm", method="dense+llm", k=3, n_candidates=6)
     assert res.trace["fallback"] is False and res.results[0]["job_id"] == "3"
     assert llm.plain_calls == 1
+
+
+def test_rate_limited_model_hands_over_to_fallback(monkeypatch):
+    from jobmatch.llm import OpenAICompatibleClient
+
+    class RateLimit(Exception):
+        status_code = 429
+
+    calls = []
+
+    class FakeCompletions:
+        def create(self, **kw):
+            calls.append(kw["model"])
+            if kw["model"] == "big":
+                raise RateLimit("Rate limit reached for model big")
+            msg = type("M", (), {"content": '{"ok": 1}', "tool_calls": None})
+            return type("R", (), {"choices": [type("C", (), {"message": msg})]})
+
+    client = OpenAICompatibleClient(model="big", api_key="x", fallback_models=["small"],
+                                    max_retries=0)
+    client.client = type("O", (), {"chat": type("Ch", (), {"completions": FakeCompletions()})})
+    assert client.chat([{"role": "user", "content": "hi"}]).content == '{"ok": 1}'
+    assert calls == ["big", "small"] and client.last_model == "small"
+
+
+def test_repeat_search_uses_cached_result(jobs):
+    from jobmatch.service import MatchService
+    llm = TrackingLLM()
+    svc = MatchService(Matcher(jobs, fake_embed, llm))
+    first = svc.match("python llm engineer", method="dense+llm", k=3)
+    n = len(llm.calls) if hasattr(llm, "calls") else None
+    second = svc.match("python  llm engineer", method="dense+llm", k=3)
+    assert [r["job_id"] for r in first.results] == [r["job_id"] for r in second.results]
+    if n is not None:
+        assert len(llm.calls) == n

@@ -531,8 +531,12 @@ if run:
         note = (f"The AI looked up details {calls} time{'s' if calls != 1 else ''} before ranking."
                 if calls else "The AI rated each job on its requirements, experience and skills.")
         if res.trace.get("fallback"):
-            note = ("The AI review failed this time, so these are in meaning-match order. "
-                    f"Reason: {str(res.trace.get('error', 'unknown'))[:160]}")
+            err = str(res.trace.get("error", "unknown"))
+            note = ("The AI review is busy right now (free usage limit reached), so these are "
+                    "in meaning-match order. Try again in a minute or two."
+                    if "429" in err or "rate limit" in err.lower() else
+                    "The AI review failed this time, so these are in meaning-match order. "
+                    f"Reason: {err[:160]}")
         st.caption(note)
 
     if res.results:

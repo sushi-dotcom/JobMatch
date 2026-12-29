@@ -36,10 +36,18 @@ class OpenAICompatibleClient:
 
     def __init__(self, model: str | None = None, base_url: str | None = None,
                  api_key: str | None = None, max_retries: int = 4,
-                 timeout: float | None = None, max_backoff: float = 30):
+                 timeout: float | None = None, max_backoff: float = 30,
+                 fallback_models: list[str] | None = None):
         from openai import OpenAI
 
         self.model = model or os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
+        # Models to try, in order, when the current one hits its rate limit. Each model has its
+        # own limits on Groq, so a busy 120b can hand over to the smaller 20b instead of failing.
+        if fallback_models is None:
+            fallback_models = [m.strip() for m in
+                               os.getenv("LLM_FALLBACK_MODELS", "openai/gpt-oss-20b").split(",")]
+        self.models = [self.model] + [m for m in fallback_models if m and m != self.model]
+        self.last_model = self.model
         self.client = OpenAI(
             base_url=base_url or os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
             api_key=api_key or os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY"),
@@ -58,18 +66,28 @@ class OpenAICompatibleClient:
             kwargs["response_format"] = {"type": "json_object"}
 
         for attempt in range(self.max_retries + 1):
-            try:
-                msg = self.client.chat.completions.create(**kwargs).choices[0].message
-                calls = [ToolCall(c.id, c.function.name, c.function.arguments or "{}")
-                         for c in (msg.tool_calls or [])]
-                return Reply(msg.content, calls)
-            except Exception as err:  # rate limit, timeout, 5xx
-                if attempt == self.max_retries:
-                    raise
-                status = getattr(err, "status_code", None)
-                if status is not None and status < 500 and status != 429:
-                    raise
-                time.sleep(min(2 ** attempt * 2, self.max_backoff))
+            err = None
+            for i, model in enumerate(self.models):
+                try:
+                    msg = self.client.chat.completions.create(**{**kwargs, "model": model}) \
+                        .choices[0].message
+                    self.last_model = model
+                    calls = [ToolCall(c.id, c.function.name, c.function.arguments or "{}")
+                             for c in (msg.tool_calls or [])]
+                    return Reply(msg.content, calls)
+                except Exception as e:  # rate limit, timeout, 5xx
+                    err = e
+                    status = getattr(e, "status_code", None)
+                    if status == 429 or (i > 0 and status in (400, 404) and
+                                         "model" in str(e).lower() and "decommission" in str(e).lower()):
+                        continue  # this model is busy (or a fallback is retired): try the next
+                    break
+            status = getattr(err, "status_code", None)
+            if attempt == self.max_retries:
+                raise err
+            if status is not None and status < 500 and status != 429:
+                raise err
+            time.sleep(min(2 ** attempt * 2, self.max_backoff))
         raise RuntimeError("unreachable")
 
 
