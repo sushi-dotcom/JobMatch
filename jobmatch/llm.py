@@ -90,12 +90,36 @@ def parse_json(text: str | None) -> dict:
         return json.loads(cleaned[start:end + 1])
 
 
+def _failed_generation(err: Exception) -> str | None:
+    """Groq's JSON mode rejects output it can't parse (400 json_validate_failed) but returns
+    what the model wrote as error.failed_generation. Often it is fine JSON with a small slip."""
+    if "validate JSON" not in str(err) and "json_validate_failed" not in str(err):
+        return None
+    body = getattr(err, "body", None)
+    if isinstance(body, dict):
+        body = body.get("error", body)
+        if isinstance(body, dict) and body.get("failed_generation"):
+            return str(body["failed_generation"])
+    return ""
+
+
 def chat_json(client: ChatClient, messages: list[dict], validate=None, attempts: int = 2) -> dict:
-    """Ask for JSON; if it doesn't parse or validate, send the error back and retry once."""
+    """Ask for JSON; if it doesn't parse or validate, send the error back and retry once.
+
+    If the provider's JSON mode itself rejects the reply, use the text it rejected when it
+    parses, and otherwise ask again without JSON mode and parse the reply ourselves."""
     msgs = list(messages)
     last_err: Exception | None = None
+    json_mode = True
     for _ in range(attempts):
-        reply = client.chat(msgs, json_mode=True)
+        try:
+            reply = client.chat(msgs, json_mode=json_mode)
+        except Exception as err:
+            text = _failed_generation(err)
+            if text is None:
+                raise
+            json_mode = False
+            reply = Reply(text, []) if text else client.chat(msgs, json_mode=False)
         try:
             data = parse_json(reply.content)
             if validate:

@@ -64,8 +64,10 @@ candidate on a 0-10 scale:
 9-10: meets nearly every must-have. 6-8: meets most, small gaps. 3-5: real gaps.
 0-2: wrong field or clearly too senior.
 Use the tools only if a card is cut off and you cannot judge. Reply with only JSON:
-{"ranking": [{"job_id": "...", "score": 0-10, "reason": "one short sentence on the fit",
-              "missing": ["up to 3 must-haves the candidate lacks"]}]}
+{"ranking": [{"job_id": "j12", "score": 7, "reason": "one short sentence on the fit",
+              "missing": ["SQL", "2 years in analytics"]}]}
+score is a whole number from 0 to 10. missing lists up to 3 must-haves the candidate lacks
+(an empty list if none). Use plain double-quoted JSON strings with no line breaks inside.
 Include every candidate job_id exactly once, best first."""
 
 MAX_TOOL_ROUNDS = 5

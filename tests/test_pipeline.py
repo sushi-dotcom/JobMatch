@@ -241,3 +241,41 @@ def test_web_app_settings_fall_back_cleanly_when_ai_fails(jobs):
     res = Matcher(jobs, fake_embed, GarbageJsonLLM(), rerank_options=INTERACTIVE_RERANK).match(
         "python llm", method="dense+llm", k=3, n_candidates=6)
     assert res.trace["fallback"] is True and len(res.results) == 3
+
+
+class GroqJsonRejectLLM(FakeLLM):
+    """Mimics Groq: JSON mode raises 400 json_validate_failed with failed_generation."""
+    def __init__(self, failed_generation):
+        super().__init__()
+        self.failed_generation = failed_generation
+        self.plain_calls = 0
+
+    def chat(self, messages, tools=None, json_mode=False, temperature=0.0):
+        is_rank = any("ranking" in str(m.get("content")) for m in messages)
+        if is_rank and json_mode:
+            err = RuntimeError("Error code: 400 - Failed to validate JSON. Please adjust your prompt.")
+            err.body = {"error": {"code": "json_validate_failed",
+                                  "failed_generation": self.failed_generation}}
+            raise err
+        if is_rank:
+            self.plain_calls += 1
+            return Reply('Here you go: {"ranking": [{"job_id": "3", "score": 8, "reason": "fits"}]}')
+        return super().chat(messages, tools, json_mode, temperature)
+
+
+def test_uses_rejected_generation_when_it_parses(jobs):
+    from jobmatch.service import INTERACTIVE_RERANK
+    llm = GroqJsonRejectLLM('```json\n{"ranking": [{"job_id": "2", "score": 9, "reason": "ok"}]}\n```')
+    res = Matcher(jobs, fake_embed, llm, rerank_options=INTERACTIVE_RERANK).match(
+        "python llm", method="dense+llm", k=3, n_candidates=6)
+    assert res.trace["fallback"] is False and res.results[0]["job_id"] == "2"
+    assert res.results[0]["llm_score"] == 9 and llm.plain_calls == 0
+
+
+def test_asks_again_without_json_mode_when_rejected_text_is_broken(jobs):
+    from jobmatch.service import INTERACTIVE_RERANK
+    llm = GroqJsonRejectLLM('{"ranking": [{"job_id": "2", "score": 0-10')
+    res = Matcher(jobs, fake_embed, llm, rerank_options=INTERACTIVE_RERANK).match(
+        "python llm", method="dense+llm", k=3, n_candidates=6)
+    assert res.trace["fallback"] is False and res.results[0]["job_id"] == "3"
+    assert llm.plain_calls == 1
