@@ -529,7 +529,8 @@ if run:
         note = (f"The AI looked up details {calls} time{'s' if calls != 1 else ''} before ranking."
                 if calls else "The AI rated each job on its requirements, experience and skills.")
         if res.trace.get("fallback"):
-            note = "The AI review failed this time, so these are in meaning-match order."
+            note = ("The AI review failed this time, so these are in meaning-match order. "
+                    f"Reason: {str(res.trace.get('error', 'unknown'))[:160]}")
         st.caption(note)
 
     if res.results:
