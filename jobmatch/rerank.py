@@ -1,7 +1,9 @@
 """LLM re-ranker that can call tools.
 
-The retriever gives ~20 candidates. The LLM sees a short card for each, may call:
-  - get_job_details(job_id): read the full description of a job it is unsure about
+The retriever gives ~20 candidates. The LLM sees a card for each with only the parts of the
+description that matter (see jdsections.py): the role, must-have requirements and experience,
+tech skills and good-to-haves. Company pitch, perks and legal text are left out. It may call:
+  - get_job_details(job_id): read those same sections at full length
   - filter_jobs(...): check which candidates are remote / in a location / at a level
 and then returns a ranked list with a 0-10 fit score and a one-line reason per job.
 If anything goes wrong, we fall back to the retriever's order, so the app never breaks.
@@ -13,6 +15,7 @@ import time
 
 import pandas as pd
 
+from .jdsections import extract
 from .llm import ChatClient, chat_json, parse_json
 
 TOOLS = [
@@ -20,7 +23,8 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "get_job_details",
-            "description": "Return the full description of one candidate job.",
+            "description": "Return the role, must-have and good-to-have sections of one job "
+                           "at full length.",
             "parameters": {
                 "type": "object",
                 "properties": {"job_id": {"type": "string"}},
@@ -48,24 +52,39 @@ TOOLS = [
     },
 ]
 
-SYSTEM = """You are a careful job-matching assistant. You get a candidate profile and a list of
-candidate jobs. Rank the jobs by how well they fit the candidate: skills overlap, realistic
-seniority (do not rank senior roles high for students), role type, and location or remote fit.
-If a job states a minimum years of experience above what the candidate has, rank it low.
-Use the tools when a short card is not enough to judge. When you are done, reply with only JSON:
-{"ranking": [{"job_id": "...", "score": 0-10, "reason": "one short sentence"}]}
+SYSTEM = """You are a careful job-matching assistant. You get a candidate profile and candidate
+jobs. Each job shows only what matters: the role, its must-have requirements (experience,
+degree, skills), the tech skills it names, and good-to-have items. Rate each job for this
+candidate on a 0-10 scale:
+- Must-haves decide most of the score. Count how many the candidate clearly meets.
+- Experience: if the job asks for more years than the candidate has, score 3 or lower.
+- Tech skills: reward skills the candidate has actually used; a missing core tool costs points.
+- Good-to-haves only add a little on top; never let them outweigh a missed must-have.
+- The role should match what the candidate is aiming for (e.g. analyst, ML, product).
+9-10: meets nearly every must-have. 6-8: meets most, small gaps. 3-5: real gaps.
+0-2: wrong field or clearly too senior.
+Use the tools only if a card is cut off and you cannot judge. Reply with only JSON:
+{"ranking": [{"job_id": "...", "score": 0-10, "reason": "one short sentence on the fit",
+              "missing": ["up to 3 must-haves the candidate lacks"]}]}
 Include every candidate job_id exactly once, best first."""
 
 MAX_TOOL_ROUNDS = 5
 
 
+def _years(row) -> dict:
+    value = str(row.get("min_years", "")).strip()
+    return {} if value in ("", "nan", "None") else {"min_years_experience": int(float(value))}
+
+
 def job_card(row) -> dict:
-    return {"job_id": row["job_id"], "title": row["title"], "company": row["company"],
-            "location": row["location"], "remote": bool(row["remote"]),
-            "level": row["experience_level"], "skills": row["skills"][:200],
-            "snippet": row["description"][:300],
-            **({"min_years_experience": int(float(row["min_years"]))}
-               if str(row.get("min_years", "")).strip() not in ("", "nan") else {})}
+    """What the reviewer reads: the job, its requirements and skills, nothing about the company."""
+    card = {"job_id": row["job_id"], "title": row["title"], "location": row["location"],
+            "remote": bool(row["remote"]), "level": row["experience_level"], **_years(row),
+            **extract(row["description"])}
+    listed = str(row.get("skills", "") or "").strip()
+    if listed and listed != "nan" and "tech_skills" not in card:
+        card["tech_skills"] = listed[:200]
+    return card
 
 
 def run_tool(name: str, args: dict, jobs: pd.DataFrame, allowed: set[str],
@@ -75,7 +94,10 @@ def run_tool(name: str, args: dict, jobs: pd.DataFrame, allowed: set[str],
         if jid not in allowed:
             return {"error": f"unknown job_id {jid}"}
         row = jobs.loc[jid]
-        return {"job_id": jid, "title": row["title"], "description": row["description"][:detail_chars]}
+        part = max(200, detail_chars // 3)
+        return {"job_id": jid, "title": row["title"], **_years(row),
+                **extract(row["description"], role_chars=part, must_chars=part * 2,
+                          nice_chars=part)}
     if name == "filter_jobs":
         ids = [str(i) for i in args.get("job_ids", []) if str(i) in allowed]
         sub = jobs.loc[ids]
@@ -101,8 +123,12 @@ def _validate(data: dict, allowed: set[str]) -> list[dict]:
         jid = str(item.get("job_id"))
         if jid in allowed and jid not in seen:
             score = float(item.get("score", 0))
+            missing = item.get("missing") or []
+            if not isinstance(missing, list):
+                missing = [missing]
             out.append({"job_id": jid, "score": max(0.0, min(10.0, score)),
-                        "reason": str(item.get("reason", ""))[:300]})
+                        "reason": str(item.get("reason", ""))[:300],
+                        "missing": [str(m)[:80] for m in missing if str(m).strip()][:3]})
             seen.add(jid)
     if not out:
         raise ValueError("no valid job_ids in ranking")
@@ -192,5 +218,6 @@ def rerank(client: ChatClient, profile: dict, candidate_ids: list[str],
     ranked = {r["job_id"] for r in ranking}
     for jid in candidate_ids:  # any job the model skipped keeps its retrieval position
         if jid not in ranked:
-            ranking.append({"job_id": jid, "score": None, "reason": "not ranked by the LLM"})
+            ranking.append({"job_id": jid, "score": None, "reason": "not ranked by the LLM",
+                            "missing": []})
     return ranking, trace

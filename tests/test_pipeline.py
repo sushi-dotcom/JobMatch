@@ -210,7 +210,15 @@ def test_interactive_limits_cap_tool_rounds_and_detail_length(jobs):
         "python llm", method="dense+llm", k=3, n_candidates=6)
     assert len(res.trace["tool_calls"]) == 2 and res.trace["fallback"] is False
     j = jobs.set_index("job_id", drop=False)
-    assert len(run_tool("get_job_details", {"job_id": "1"}, j, {"1"}, 20)["description"]) <= 20
+    detail = run_tool("get_job_details", {"job_id": "1"}, j, {"1"}, 600)
+    assert "description" not in detail and len(detail.get("role", "")) <= 210
+
+
+def test_web_app_rates_in_one_request_without_tools(jobs):
+    from jobmatch.service import INTERACTIVE_RERANK
+    res = Matcher(jobs, fake_embed, TrackingLLM(), rerank_options=INTERACTIVE_RERANK).match(
+        "python llm", method="dense+llm", k=3, n_candidates=6)
+    assert res.trace["tool_calls"] == [] and res.trace["fallback"] is False
 
 
 def test_time_budget_stops_tool_rounds(jobs):

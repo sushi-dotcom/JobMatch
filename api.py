@@ -58,6 +58,7 @@ class JobOut(BaseModel):
     retrieval_score: float | None = None
     llm_score: float | None = None
     reason: str | None = None
+    missing: list[str] = []
 
 
 class MatchOut(BaseModel):

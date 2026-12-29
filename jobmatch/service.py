@@ -66,7 +66,8 @@ def make_client():
 
 
 # Tighter than the evaluation (5 rounds, full 1,500-character details, no time limit).
-INTERACTIVE_RERANK = {"max_rounds": 2, "detail_chars": 800, "time_budget": 35}
+# The cards already hold each job's requirements, so the web app rates in one request (no tools).
+INTERACTIVE_RERANK = {"use_tools": False, "time_budget": 35}
 
 
 class ProfileCache:

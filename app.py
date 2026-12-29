@@ -12,6 +12,7 @@ from pathlib import Path
 import streamlit as st
 
 from jobmatch.service import MatchService, jobs_path, live_meta
+from jobmatch.jdsections import skills_in
 from jobmatch.textfmt import format_description
 
 st.set_page_config(page_title="JobMatch: find jobs worth applying to", layout="wide")
@@ -148,6 +149,7 @@ textarea { font-family: 'Source Serif 4', Georgia, serif !important; font-size: 
 .jm-why { font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.55;
   color: var(--ink); margin: 6px 0 8px; max-width: 40em; }
 .jm-card .jm-why { font-size: 14px; }
+.jm-missing { font-size: 13px; color: #8A6A3E; margin: 2px 0 6px; }
 .jm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
 .jm-chip { background: var(--pine-tint); color: var(--pine); border-radius: 999px;
   padding: 2px 10px; font-size: 14px; font-weight: 600; }
@@ -199,8 +201,9 @@ METHOD_TILES = {
     "bm25": "**Keyword match**  \nInstant: shared words only",
 }
 METHOD_HELP = {
-    "dense+llm": "Finds the 20 jobs closest in meaning to your resume, then an AI reads them and "
-                 "ranks the best by role, level and skills, with a reason for each. "
+    "dense+llm": "Finds the 20 jobs closest in meaning to your resume, then an AI reads each job's "
+                 "requirements, experience and skills and rates your fit out of 10, with a reason "
+                 "and any gaps. "
                  "Takes up to a minute.",
     "dense": "Ranks jobs whose descriptions mean something similar to your resume, "
              "even when the words differ.",
@@ -263,6 +266,13 @@ def matching_skills(profile: dict | None, row: dict, limit: int = 5) -> list[str
     return found[:limit]
 
 
+def missing_line(r: dict) -> str:
+    gaps = [g for g in (r.get("missing") or []) if g]
+    if not gaps or r.get("llm_score") is None:
+        return ""
+    return f'<div class="jm-missing">Gaps: {escape("; ".join(gaps))}</div>'
+
+
 def chips(skills: list[str]) -> str:
     if not skills:
         return ""
@@ -306,7 +316,7 @@ def podium(rows: list[dict], profile: dict | None) -> str:
         places.append(
             f'<div class="jm-place jm-p{i}"><div class="jm-card">'
             f'<div class="jm-title">{escape(r["title"])}</div>'
-            f'<div class="jm-meta">{meta_line(r)}</div>{sc}{why}'
+            f'<div class="jm-meta">{meta_line(r)}</div>{sc}{why}{missing_line(r)}'
             f'{chips(matching_skills(profile, r, 4))}{apply_link(r)}</div>'
             f'<div class="jm-step">{i}</div></div>')
     return f'<div class="jm-podium">{"".join(places)}</div>'
@@ -317,11 +327,13 @@ def result_row(i: int, r: dict, profile: dict | None) -> str:
     fit = f'<div class="jm-fit">Fit {score:.0f} out of 10</div>' if score is not None else ""
     why = f'<div class="jm-why">{escape(r["reason"])}</div>' if r.get("reason") and score is not None else ""
     found = matching_skills(profile, r)
+    asked = str(r.get("skills") or "").strip() or ", ".join(skills_in(r.get("description", "")))
     extra = chips(found) if found else (
-        f'<div class="jm-skills">Skills asked for: {escape(r["skills"][:180])}</div>' if r.get("skills") else "")
+        f'<div class="jm-skills">Skills asked for: {escape(asked[:180])}</div>' if asked else "")
     return (f'<div class="jm-row"><div class="jm-rank">{i}</div><div>'
             f'<div class="jm-title">{escape(r["title"])}</div>'
-            f'<div class="jm-meta">{meta_line(r)}</div>{fit}{why}{extra}{apply_link(r)}</div></div>')
+            f'<div class="jm-meta">{meta_line(r)}</div>{fit}{why}{missing_line(r)}{extra}'
+            f'{apply_link(r)}</div></div>')
 
 
 # ---------------------------------------------------------------- page
@@ -447,7 +459,7 @@ if go:
     if method == "dense+llm":
         calls = len(res.trace.get("tool_calls", []))
         note = (f"The AI looked up details {calls} time{'s' if calls != 1 else ''} before ranking."
-                if calls else "The AI ranked these from the job summaries alone.")
+                if calls else "The AI rated each job on its requirements, experience and skills.")
         if res.trace.get("fallback"):
             note = "The AI review failed this time, so these are in meaning-match order."
         st.caption(note)
@@ -457,8 +469,10 @@ with st.expander("How it works"):
         "1. An AI turns your resume into a short profile: target roles, skills, level and location.\n"
         "2. Every job and your profile are turned into vectors that capture meaning "
         "(MiniLM embeddings, searched with FAISS), and the 20 closest jobs are kept.\n"
-        "3. An LLM (gpt-oss-120b on Groq) reads those 20, can open a full posting or filter "
-        "by level and location when a summary isn't enough, and ranks the best with a reason.\n\n"
+        "3. For each of those 20, only the parts that matter are kept: what the role is, the "
+        "must-have requirements and experience, the tech skills and the good-to-haves. Company "
+        "pitch and perks are left out. An LLM (gpt-oss-120b on Groq) rates your fit with each "
+        "out of 10, mostly on the must-haves, and names any gaps.\n\n"
         "Tested on 119 hand-labelled resume and job pairs, AI review put 3.3 relevant jobs in "
         "the top 5 on average, against 1.8 for keyword matching.")
 

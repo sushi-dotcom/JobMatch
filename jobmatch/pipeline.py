@@ -69,7 +69,7 @@ class Matcher:
         rows = []
         for r in ranking[:k]:
             row = self.by_id.loc[r["job_id"]].to_dict()
-            row.update(llm_score=r["score"], reason=r["reason"])
+            row.update(llm_score=r["score"], reason=r["reason"], missing=r.get("missing", []))
             rows.append(row)
         return MatchResult(method, query, profile, rows, trace)
 
