@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 07:27 UTC",
+  "updated_at": "2027-01-02 06:55 UTC",
   "jobs": 117,
   "companies": 17,
   "boards_ok": 21,
@@ -15,7 +15,7 @@
     "lever:cred": 12,
     "lever:meesho": 61,
     "lever:zeta": 31,
-    "greenhouse:stripe": 717,
+    "greenhouse:stripe": 716,
     "greenhouse:databricks": 683,
     "greenhouse:rubrik": 239,
     "lever:fampay": 9,
